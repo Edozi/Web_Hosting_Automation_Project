@@ -8,8 +8,9 @@ services:
       - "80:80"
       
     volumes:
-      - ./www:/var/www/html:ro
-      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./domains:/var/www/domains:ro
 
     depends_on:
       - php
@@ -22,7 +23,7 @@ services:
     container_name: webserver_php
 
     volumes:
-      - ./www:/var/www/html
+      - ./domains:/var/www/domains
 
     restart: unless-stopped
 

@@ -164,6 +164,12 @@ ENV/
 env.bak/
 venv.bak/
 
+# Test IP address files
+nginx/conf.d/*
+!nginx/conf.d/.gitkeep
+domains/*
+!domains/.gitkeep
+
 # Spyder project settings
 .spyderproject
 .spyproject

@@ -1,4 +1,32 @@
 
+## Display script usage ##
+usage() {
+
+cat <<EOF
+
+Installation Process
+    Usage:
+        ./install.sh --action install --php-version 8.0 --domain-name example.com
+
+
+Domain Management Process
+    Usage:
+        ./scripts/domain.sh <action> [domain]
+
+    Actions:
+        add <domain>       Add a new domain
+        remove <domain>    Remove an existing domain
+        list               List configured domains
+
+    Examples:
+        ./scripts/domain.sh add example.com
+        ./scripts/domain.sh remove example.com
+        ./scripts/domain.sh list
+
+
+EOF
+
+}
 
 require_argument() {
     if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
@@ -53,6 +81,84 @@ parse_arguments() {
 
 }
 
+## Validate require install action arguments ##
+validate_install_arguments() {
+    if [[ -z "$PHP_VERSION" ]]; then
+        error_exit "--php-version is required for the install action."
+    fi
+}
+
+
+## Validate domain name format ##
+validate_domain() {
+
+    # Basic domain validation.
+    #
+    # This intentionally does not attempt to implement the
+    # entire DNS/domain specification. It validates the format
+    # expected by this project.
+
+    local domain="$1"
+
+    if [[ ! "$domain" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$ ]]; then
+        error_exit "Invalid domain name: $domain"
+    fi
+
+    success "Domain name '$domain' is valid."
+}
+
+## Dependency Validation ##
+validate_dependencies() {
+
+    if [[ ! -f "$NGINX_TEMPLATE" ]]; then
+        error_exit "NGINX template not found:"
+        echo "        $NGINX_TEMPLATE"
+    fi
+
+    if [[ ! -d "$DOMAINS_DIR" ]]; then
+        error_exit "Domains directory not found:"
+        echo "        $DOMAINS_DIR"
+    fi
+
+    if [[ ! -d "$NGINX_CONF_DIR" ]]; then
+        error_exit "NGINX configuration directory not found:"
+        echo "        $NGINX_CONF_DIR"
+    fi
+
+    if ! docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1; then
+        error_exit "NGINX container '$NGINX_CONTAINER' does not exist."
+    fi
+
+    success "All dependencies are satisfied."
+}
+
+
+## NGINX Validation ##
+validate_nginx() {
+
+    info "Testing NGINX configuration..."
+
+    if ! docker exec "$NGINX_CONTAINER" nginx -t; then
+        error_exit "NGINX configuration test failed."
+    fi
+
+    success "NGINX configuration is valid."
+}
+
+
+## NGINX Reload ##
+reload_nginx() {
+
+    info "Reloading NGINX..."
+
+    if ! docker exec "$NGINX_CONTAINER" nginx -s reload; then
+        error_exit "Failed to reload NGINX."
+    fi
+
+    success "NGINX reloaded successfully."
+}
+
+
 ## Generate .env file ##
 generate_env() {
 
@@ -64,7 +170,6 @@ generate_env() {
 
 cat > "$env_file" <<EOF
 PHP_VERSION=$PHP_VERSION
-DOMAIN_NAME=$DOMAIN_NAME
 
 EOF
 

@@ -3,15 +3,19 @@
 source scripts/utils.sh
 source scripts/validation.sh
 source scripts/docker.sh
+source scripts/domain.sh
 
 ## Global Variables ##
 readonly OPERATION_ID="$(date '+%Y%m%d-%H%M%S')"
 LOG_FILE="./logs/webserver_hosting.log"
 ENV_FILE=".env"
 ROLE_CONFIG_FILE="./config/role.cnf"
+NGINX_CONTAINER="webserver_nginx"
 
 # Install workflow ##
 install_workflow() {
+
+    validate_install_arguments
 
     generate_env 
 
@@ -24,6 +28,10 @@ install_workflow() {
     build_images
 
     start_containers
+
+    collect_domains "add"
+
+    add_installation_domains
 
     echo "Operation Result : SUCCESS" >> "$LOG_FILE"
     echo "================================================================================" >> "$LOG_FILE"
@@ -48,6 +56,20 @@ main() {
 
         install)
             install_workflow
+            ;;
+
+        add-domain)
+            collect_domains "add"
+            add_installation_domains
+            ;;
+
+        remove-domain)
+            collect_domains "remove"
+            remove_domains
+            ;;
+
+        list-domains)
+            list_domains
             ;;
 
         build)
@@ -79,6 +101,7 @@ main() {
             ;;
 
         remove)
+            remove_domains
             remove_containers_and_volumes
             ;;
 
@@ -90,24 +113,8 @@ main() {
             apply_role_state
             ;;
 
-        promote)
-            promote_workflow
-            ;;
-
-        login)
-            login_mysql
-            ;;
-
-        create-replication)
-            create_replication_workflow
-            ;;
-
-        rejoin)
-            rejoin_workflow
-            ;;
-
         *)
-            error_exit "Unknown action '$ACTION'. Valid actions are : install, build, start, stop, restart, status, remove, rebuild, promote, login, create-replication, rejoin."
+            error_exit "Unknown action '$ACTION'. Valid actions are : install, add-domain, remove-domain, list-domains, build, start, stop, restart, status, remove, rebuild"
             ;;
 
     esac
