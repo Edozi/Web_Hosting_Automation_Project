@@ -125,9 +125,9 @@ validate_dependencies() {
         echo "        $NGINX_CONF_DIR"
     fi
 
-    if ! docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1; then
-        error_exit "NGINX container '$NGINX_CONTAINER' does not exist."
-    fi
+    # if ! docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1; then
+    #     error_exit "NGINX container '$NGINX_CONTAINER' does not exist."
+    # fi
 
     success "All dependencies are satisfied."
 }
@@ -143,6 +143,54 @@ validate_nginx() {
     fi
 
     success "NGINX configuration is valid."
+}
+
+
+validate_nginx_configuration() {
+
+    info "Validating NGINX configuration before startup..."
+
+    local nginx_config
+    local nginx_conf_dir
+    local domains_dir
+
+    nginx_config="$(realpath ./nginx/nginx.conf)"
+    nginx_conf_dir="$(realpath ./nginx/conf.d)"
+    domains_dir="$(realpath ./domains)"
+
+    if [[ ! -f "$nginx_config" ]]; then
+        error_exit "NGINX configuration not found: $nginx_config"
+    fi
+
+    if [[ ! -d "$nginx_conf_dir" ]]; then
+        error_exit "NGINX configuration directory not found: $nginx_conf_dir"
+    fi
+
+    if [[ ! -d "$domains_dir" ]]; then
+        error_exit "Domains directory not found: $domains_dir"
+    fi
+
+
+    info "Starting temporary NGINX validation container..."
+
+    if docker run --rm \
+        --name nginx-config-test \
+        -v "$nginx_config:/etc/nginx/nginx.conf:ro" \
+        -v "$nginx_conf_dir:/etc/nginx/conf.d:ro" \
+        -v "$domains_dir:/var/www/domains:ro" \
+        nginx:latest \
+        nginx -t; then
+
+        success "NGINX configuration validation passed."
+
+        return 0
+    fi
+
+
+    error_exit \
+        "NGINX configuration validation failed. Installation aborted."
+
+    return 1
 }
 
 

@@ -4,34 +4,98 @@ source scripts/utils.sh
 source scripts/validation.sh
 source scripts/docker.sh
 source scripts/domain.sh
+source scripts/configuration.sh
 
 ## Global Variables ##
 readonly OPERATION_ID="$(date '+%Y%m%d-%H%M%S')"
 LOG_FILE="./logs/webserver_hosting.log"
 ENV_FILE=".env"
-ROLE_CONFIG_FILE="./config/role.cnf"
 NGINX_CONTAINER="webserver_nginx"
 
 # Install workflow ##
+# install_workflow() {
+
+#     validate_install_arguments
+
+#     generate_env 
+
+#     initialize_installation_log
+
+#     check_docker
+
+#     wait_for_docker
+
+#     build_images
+
+#     start_containers
+
+#     collect_domains "add"
+
+#     add_installation_domains
+
+#     echo "Operation Result : SUCCESS" >> "$LOG_FILE"
+#     echo "================================================================================" >> "$LOG_FILE"
+#     echo >> "$LOG_FILE"
+
+#     success "Installation completed successfully."
+
+# }
+
 install_workflow() {
 
     validate_install_arguments
 
-    generate_env 
-
     initialize_installation_log
+
+    ##--- Collect installation configuration ---##
+
+    collect_domains "add"
+
+    collect_server_configuration
+
+    collect_domain_configurations
+
+    ## Prepare NGINX configuration ##
+    ensure_default_nginx_configuration
+
+
+    ##--- Generate environment configuration ---##
+
+    generate_env
+
+    install_custom_server_configuration
+
+    ##--- Create domains and NGINX configurations ---##
+
+    add_installation_domains
+
+
+    ##--- Docker validation ---##
 
     check_docker
 
     wait_for_docker
 
+
+    ##--- Build Docker environment ---##
+
     build_images
+
+
+    ##--- Validate generated NGINX configuration ---##
+
+    validate_nginx_configuration
+
+
+    ##--- Start containers ---##
 
     start_containers
 
-    collect_domains "add"
 
-    add_installation_domains
+    ##--- Validate running NGINX ---##
+
+    validate_nginx
+
 
     echo "Operation Result : SUCCESS" >> "$LOG_FILE"
     echo "================================================================================" >> "$LOG_FILE"
@@ -60,7 +124,13 @@ main() {
 
         add-domain)
             collect_domains "add"
+            collect_server_configuration
+            collect_domain_configurations
+            ensure_default_nginx_configuration
             add_installation_domains
+            validate_nginx_configuration
+            reload_nginx
+            success "Domain addition completed successfully."
             ;;
 
         remove-domain)

@@ -1,0 +1,221 @@
+
+
+##--- Geting NGINX Server Configuration ---##
+collect_server_configuration() {
+
+    local answer
+    local config_path
+
+    echo
+    print_header "NGINX Server Configuration"
+    read -rp \
+        "Do you have a custom NGINX server configuration? [y/N]: " \
+        answer
+
+    case "$answer" in
+        y|Y|yes|YES)
+            read -rp \
+                "Enter path to custom NGINX server configuration: " \
+                config_path
+
+            if [[ ! -f "$config_path" ]]; then
+                error_exit \
+                    "Custom NGINX configuration not found: $config_path"
+            fi
+
+            SERVER_CONFIG="$config_path"
+
+            ;;
+
+        *)
+            SERVER_CONFIG=""
+            info "Using default NGINX server configuration."
+            ;;
+    esac
+}
+
+##--- Geting Domain Configurations ---##
+collect_domain_configurations() {
+
+    local domain
+    local answer
+    local config_path
+
+    declare -gA DOMAIN_CONFIGS
+
+    for domain in "${DOMAINS[@]}"; do
+        echo
+        read -rp \
+            "Do you have a custom NGINX configuration for '$domain'? [y/N]: " \
+            answer
+
+        case "$answer" in
+            y|Y|yes|YES)
+                read -rp \
+                    "Enter path to custom configuration for '$domain': " \
+                    config_path
+
+                if [[ ! -f "$config_path" ]]; then
+                    error_exit \
+                        "Custom NGINX configuration not found: $config_path"
+                fi
+
+                DOMAIN_CONFIGS["$domain"]="$config_path"
+                ;;
+
+            *)
+
+                DOMAIN_CONFIGS["$domain"]=""
+                info "Using default configuration for '$domain'."
+                ;;
+        esac
+    done
+}
+
+##--- Install Custom Server Configurations ---##
+install_custom_server_configuration() {
+
+    if [[ -z "$SERVER_CONFIG" ]]; then
+        info "Using default NGINX server configuration."
+        return 0
+    fi
+
+    if [[ ! -f "$SERVER_CONFIG" ]]; then
+        error_exit \
+            "NGINX server configuration not found: $SERVER_CONFIG"
+    fi
+
+    ##--- Validate structure before installation ---##
+    validate_server_configuration "$SERVER_CONFIG"
+
+    mkdir -p "$CUSTOM_DIR"
+
+    ##--- Store custom configuration ---##
+    cp "$SERVER_CONFIG" "$CUSTOM_NGINX_CONF" || \
+        error_exit \
+            "Failed to copy custom NGINX server configuration."
+
+    success "Custom NGINX server configuration stored."
+
+    ##--- Activate custom configuration ---##
+    cp "$CUSTOM_NGINX_CONF" "$DEFAULT_NGINX_CONF" || \
+        error_exit \
+            "Failed to activate custom NGINX server configuration."
+
+    success \
+        "Custom NGINX server configuration activated."
+}
+
+##--- Install Custom Domain Configurations ---##
+install_custom_domain_configuration() {
+
+    local domain="$1"
+    local source="${DOMAIN_CONFIGS[$domain]}"
+    local destination="${CUSTOM_DOMAIN_DIR}/${domain}.conf"
+
+    mkdir -p "$CUSTOM_DOMAIN_DIR"
+
+    if [[ -z "$source" ]]; then
+        return 0
+    fi
+
+    cp "$source" "$destination" || \
+        error_exit \
+            "Failed to copy custom configuration for '$domain'."
+
+    success \
+        "Custom NGINX domain configuration installed for '$domain'."
+}
+
+##--- Generate NGINX Configuration for Domain ---##
+generate_domain_configuration() {
+
+    local domain="$1"
+    local output="${NGINX_CONF_DIR}/${domain}.conf"
+    local custom_config="${DOMAIN_CONFIGS[$domain]}"
+    local domain_config="${NGINX_CONF_DIR}/${domain}.conf"
+
+    mkdir -p "$NGINX_CONF_DIR"
+
+    ##--- Custom configuration ---##
+    if [[ -n "$custom_config" ]]; then
+        info "Using custom NGINX configuration for '$domain'."
+        install_custom_domain_configuration "$domain"
+        cp \
+            "${CUSTOM_DOMAIN_DIR}/${domain}.conf" \
+            "$output" || \
+            error_exit \
+                "Failed to activate custom configuration for '$domain'."
+
+        success \
+            "Custom NGINX domain configuration activated for '$domain'."
+
+        return 0
+    fi
+
+
+    ##--- Default configuration ---##
+    info "Using default NGINX configuration for '$domain'."
+    if [[ ! -f "$NGINX_TEMPLATE" ]]; then
+        error_exit "NGINX domain template not found: $NGINX_TEMPLATE"
+    fi
+
+    if ! sed \
+        "s/{{DOMAIN}}/${domain}/g" \
+        "$NGINX_TEMPLATE" \
+        > "$domain_config"; then
+
+        rm -f "$domain_config"
+
+        error_exit \
+            "Failed to generate NGINX configuration for '$domain'."
+    fi
+
+    success \
+        "Default NGINX configuration generated: $domain_config"
+
+    return 0
+}
+
+##-- An important check for the addition of the custom server-based configuration file--##
+validate_server_configuration() {
+
+    local config_file="$1"
+
+    if [[ ! -f "$config_file" ]]; then
+        error_exit "NGINX server configuration not found: $config_file"
+    fi
+
+    info "Validating NGINX server configuration structure..."
+
+    if ! grep -Eq \
+        '^[[:space:]]*include[[:space:]]+["'\'']?/etc/nginx/conf\.d/\*\.conf["'\'']?[[:space:]]*;' \
+        "$config_file"; then
+
+        error_exit \
+            "Custom NGINX server configuration must include /etc/nginx/conf.d/*.conf."
+    fi
+
+    success "Required NGINX domain configuration include found."
+}
+
+ensure_default_nginx_configuration() {
+
+    local default_config="${NGINX_CONF_DIR}/default.conf"
+
+    if [[ -f "$default_config" ]]; then
+        echo "default config point"
+        return 0
+    fi
+
+    cat > "$default_config" <<'EOF'
+server {
+    listen 80 default_server;
+    server_name _;
+
+    return 403 "Access Denied: Unrecognized Domain Name";
+}
+EOF
+
+    success "Default NGINX catch-all configuration created."
+}

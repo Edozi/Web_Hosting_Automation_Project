@@ -2,37 +2,37 @@
 
 
 ## Global Paths ##
-readonly DOMAINS_DIR="./domains"
-readonly NGINX_CONF_DIR="./nginx/conf.d"
-readonly NGINX_TEMPLATE="./nginx/domain_template.conf"
+DOMAINS_DIR="./domains"
+NGINX_DIR="./nginx"
+NGINX_CONF_DIR="${NGINX_DIR}/conf.d"
+NGINX_TEMPLATE="${NGINX_DIR}/domain_template.conf"
+
+CUSTOM_DIR="./custom"
+CUSTOM_DOMAIN_DIR="${CUSTOM_DIR}/domains"
+
+DEFAULT_NGINX_CONF="${NGINX_DIR}/nginx.conf"
+CUSTOM_NGINX_CONF="${CUSTOM_DIR}/nginx.conf"
+
+declare -A DOMAIN_CONFIGS
+SERVER_CONFIG=""
 
 
-########################################
-# Create Domain
-########################################
 
+##--- Create Domain ---##
 create_domain() {
 
     local domain="$1"
-
     info "Creating domain '$domain'..."
-
     local domain_directory="${DOMAINS_DIR}/${domain}"
-    local domain_config="${NGINX_CONF_DIR}/${domain}.conf"
 
     ##--- Check if domain already exists ---##
     if [[ -d "$domain_directory" ]]; then
         error_exit "Domain directory already exists: $domain_directory"
     fi
 
-    if [[ -f "$domain_config" ]]; then
-        error_exit "NGINX configuration already exists: $domain_config"
-    fi
 
-
-    ##--- Validate required directories/files ---##
+    ##--- Validate required dependencies ---##
     validate_dependencies
-
 
     ##--- Create domain directory ---##
     mkdir -p "$domain_directory" || \
@@ -56,7 +56,6 @@ $domain_name = htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'Your Application');
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between font-sans">
 
-    <!-- Navigation Header -->
     <header class="border-b border-slate-800 bg-slate-900/50 backdrop-blur">
         <div class="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center">
             <div class="flex items-center space-x-2">
@@ -65,98 +64,97 @@ $domain_name = htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'Your Application');
                 </div>
                 <span class="font-semibold text-lg tracking-tight"><?php echo $domain_name; ?></span>
             </div>
+
             <span class="inline-flex items-center gap-x-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
-                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Online
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                Online
             </span>
         </div>
     </header>
 
-    <!-- Main Hero Section -->
     <main class="max-w-4xl mx-auto px-6 py-20 text-center">
+
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-sm font-medium mb-8">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
             Environment Configured Successfully
         </div>
 
         <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white mb-6">
-            Welcome to <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400"><?php echo $domain_name; ?></span>
+            Welcome to
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-400">
+                <?php echo $domain_name; ?>
+            </span>
         </h1>
 
         <p class="text-lg text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Your domain setup and web server environment are live. Replace this default index file with your application's source files to get started.
+            Your domain setup and web server environment are live.
+            Replace this default index file with your application's source files to get started.
         </p>
 
-        <!-- Quick Info Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left max-w-3xl mx-auto mb-12">
+
             <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
-                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">Web Server</div>
-                <div class="text-white font-medium text-sm"><?php echo $_SERVER['SERVER_SOFTWARE'] ?? 'NGINX'; ?></div>
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    Web Server
+                </div>
+                <div class="text-white font-medium text-sm">
+                    <?php echo $_SERVER['SERVER_SOFTWARE'] ?? 'NGINX'; ?>
+                </div>
             </div>
+
             <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
-                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">PHP Engine</div>
-                <div class="text-white font-medium text-sm">PHP v<?php echo phpversion(); ?></div>
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    PHP Engine
+                </div>
+                <div class="text-white font-medium text-sm">
+                    PHP v<?php echo phpversion(); ?>
+                </div>
             </div>
+
             <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
-                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">Document Root</div>
-                <div class="text-slate-300 font-mono text-xs truncate" title="<?php echo $_SERVER['DOCUMENT_ROOT']; ?>">
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    Document Root
+                </div>
+                <div class="text-slate-300 font-mono text-xs truncate"
+                     title="<?php echo $_SERVER['DOCUMENT_ROOT']; ?>">
                     <?php echo $_SERVER['DOCUMENT_ROOT']; ?>
                 </div>
             </div>
+
         </div>
+
     </main>
 
-    <!-- Footer -->
     <footer class="border-t border-slate-800 py-6 text-center text-slate-500 text-sm">
-        <p>&copy; <?php echo date('Y'); ?> Sanal Yazilim Ltd. All rights reserved.</p>
+        <p>
+            &copy; <?php echo date('Y'); ?> Sanal Yazilim Ltd. All rights reserved.
+        </p>
     </footer>
 
 </body>
 </html>
 EOF
 
-
     if [[ ! -f "${domain_directory}/index.php" ]]; then
         rm -rf "$domain_directory"
-        error_exit "Failed to create index.php for '$domain'."
+        error_exit \
+            "Failed to create index.php for '$domain'."
     fi
 
     success "PHP entry point created."
 
 
-    ##--- Generate NGINX configuration --##
-    if ! sed "s/{{DOMAIN}}/${domain}/g" \
-        "$NGINX_TEMPLATE" \
-        > "$domain_config"; then
-
+    ##--- Generate NGINX configuration ---##
+    if ! generate_domain_configuration "$domain"; then
         rm -rf "$domain_directory"
-        rm -f "$domain_config"
-
-        error_exit "Failed to generate NGINX configuration for '$domain'."
-    fi
-
-    success "NGINX configuration generated: $domain_config"
-
-
-    ##--- Validate NGINX configuration --##
-    info "Validating NGINX configuration..."
-
-    if ! validate_nginx; then
-
-        warning "NGINX configuration validation failed."
-
-        rm -rf "$domain_directory"
-        rm -f "$domain_config"
-
         error_exit \
-            "Domain '$domain' was not added because the NGINX configuration is invalid."
+            "Failed to generate NGINX configuration for '$domain'."
+
     fi
 
-
-    ##--- Reload NGINX ---##
-    reload_nginx
-
-    success "Domain '$domain' added successfully."
-
+    success "Domain '$domain' created successfully."
 }
 
 

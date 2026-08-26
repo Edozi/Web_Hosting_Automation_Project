@@ -91,15 +91,15 @@ build_images() {
 ## Start Docker containers ##
 start_containers() {
 
-    print_header "Starting MySQL container..."
+    print_header "Starting Web Hosting Automation container..."
 
     if docker compose \
         --env-file "$(get_env_file)" \
         up -d; then
 
-        success "MySQL container created and started successfully."
+        success "Web Hosting Automation container created and started successfully."
     else
-        error_exit "Failed to create and start MySQL container."
+        error_exit "Failed to create and start Web Hosting Automation container."
     fi
 }
 
@@ -107,7 +107,7 @@ start_containers() {
 ## Restart Docker containers ##
 restart_containers() {
 
-    print_header "Restarting MySQL container..."
+    print_header "Restarting Web Hosting Automation container..."
 
     if docker restart >/dev/null 2>&1; then
         success "Container restarted successfully."
@@ -120,7 +120,7 @@ restart_containers() {
 ## Stop Docker containers ##
 stop_containers() {
 
-    print_header "Stopping MySQL container..."
+    print_header "Stopping Web Hosting Automation container..."
 
     if docker stop >/dev/null 2>&1; then
         success "Container stopped successfully."
