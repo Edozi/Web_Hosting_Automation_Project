@@ -11,6 +11,7 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - ./domains:/var/www/domains:ro
+      - ./nginx/cloudflare:/etc/nginx/cloudflare:ro
 
     depends_on:
       - php

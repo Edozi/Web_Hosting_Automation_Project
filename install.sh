@@ -5,6 +5,7 @@ source scripts/validation.sh
 source scripts/docker.sh
 source scripts/domain.sh
 source scripts/configuration.sh
+source scripts/cloudflare.sh
 
 ## Global Variables ##
 readonly OPERATION_ID="$(date '+%Y%m%d-%H%M%S')"
@@ -54,6 +55,9 @@ install_workflow() {
     collect_server_configuration
 
     collect_domain_configurations
+
+    ## Cloud flare integration
+    configure_cloudflare
 
     ## Prepare NGINX configuration ##
     ensure_default_nginx_configuration
@@ -140,6 +144,10 @@ main() {
 
         list-domains)
             list_domains
+            ;;
+
+        update-cloudflare)
+            update_cloudflare_configuration
             ;;
 
         build)

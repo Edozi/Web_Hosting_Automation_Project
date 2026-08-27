@@ -77,3 +77,47 @@ log_action() {
         >> "$LOG_FILE"
 
 }
+
+##--- Required Package Installer ---##
+install_package() {
+
+    local package="$1"
+
+    if [[ -z "$package" ]]; then
+        error_exit "No package specified for installation."
+    fi
+
+    info "Installing required package: $package"
+
+    if command -v apt-get >/dev/null 2>&1; then
+
+        sudo apt-get update || \
+            error_exit "Failed to update package repositories."
+
+        sudo apt-get install -y "$package" || \
+            error_exit "Failed to install package: $package"
+
+    elif command -v dnf >/dev/null 2>&1; then
+
+        sudo dnf install -y "$package" || \
+            error_exit "Failed to install package: $package"
+
+    elif command -v yum >/dev/null 2>&1; then
+
+        sudo yum install -y "$package" || \
+            error_exit "Failed to install package: $package"
+
+    elif command -v apk >/dev/null 2>&1; then
+
+        sudo apk add "$package" || \
+            error_exit "Failed to install package: $package"
+
+    else
+
+        error_exit \
+            "Unsupported package manager. Please install $package manually."
+
+    fi
+
+    success "Package installed successfully: $package"
+}
