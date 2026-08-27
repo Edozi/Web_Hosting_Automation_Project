@@ -45,6 +45,12 @@ create_domain() {
     cat > "${domain_directory}/index.php" <<'EOF'
 <?php
 $domain_name = htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'Your Application');
+
+$remote_addr = htmlspecialchars($_SERVER['REMOTE_ADDR'] ?? 'Not available');
+$cf_connecting_ip = htmlspecialchars($_SERVER['HTTP_CF_CONNECTING_IP'] ?? 'Not present');
+$x_forwarded_for = htmlspecialchars($_SERVER['HTTP_X_FORWARDED_FOR'] ?? 'Not present');
+$server_addr = htmlspecialchars($_SERVER['SERVER_ADDR'] ?? 'Not available');
+$request_method = htmlspecialchars($_SERVER['REQUEST_METHOD'] ?? 'Not available');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -120,6 +126,46 @@ $domain_name = htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'Your Application');
                 <div class="text-slate-300 font-mono text-xs truncate"
                      title="<?php echo $_SERVER['DOCUMENT_ROOT']; ?>">
                     <?php echo $_SERVER['DOCUMENT_ROOT']; ?>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-left max-w-3xl mx-auto">
+
+            <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    Remote Address
+                </div>
+                <div class="text-white font-medium text-sm font-mono break-all">
+                    <?php echo $remote_addr; ?>
+                </div>
+            </div>
+
+            <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    CF-Connecting-IP
+                </div>
+                <div class="text-white font-medium text-sm font-mono break-all">
+                    <?php echo $cf_connecting_ip; ?>
+                </div>
+            </div>
+
+            <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    X-Forwarded-For
+                </div>
+                <div class="text-white font-medium text-sm font-mono break-all">
+                    <?php echo $x_forwarded_for; ?>
+                </div>
+            </div>
+
+            <div class="p-5 rounded-xl bg-slate-800/50 border border-slate-800">
+                <div class="text-indigo-400 mb-2 font-mono text-xs uppercase tracking-wider font-semibold">
+                    Server Address
+                </div>
+                <div class="text-white font-medium text-sm font-mono break-all">
+                    <?php echo $server_addr; ?>
                 </div>
             </div>
 
