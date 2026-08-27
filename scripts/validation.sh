@@ -150,49 +150,108 @@ validate_nginx_configuration() {
 
     info "Validating NGINX configuration before startup..."
 
+
+    ########################################
+    # Define paths
+    ########################################
+
     local nginx_config
     local nginx_conf_dir
     local domains_dir
+    local cloudflare_dir
 
     nginx_config="$(realpath ./nginx/nginx.conf)"
     nginx_conf_dir="$(realpath ./nginx/conf.d)"
     domains_dir="$(realpath ./domains)"
+    cloudflare_dir="$(realpath ./nginx/cloudflare)"
+
+
+    ########################################
+    # Validate required files/directories
+    ########################################
 
     if [[ ! -f "$nginx_config" ]]; then
-        error_exit "NGINX configuration not found: $nginx_config"
+
+        error_exit \
+            "NGINX configuration not found: $nginx_config"
+
     fi
+
 
     if [[ ! -d "$nginx_conf_dir" ]]; then
-        error_exit "NGINX configuration directory not found: $nginx_conf_dir"
+
+        error_exit \
+            "NGINX configuration directory not found: $nginx_conf_dir"
+
     fi
+
 
     if [[ ! -d "$domains_dir" ]]; then
-        error_exit "Domains directory not found: $domains_dir"
+
+        error_exit \
+            "Domains directory not found: $domains_dir"
+
     fi
 
+
+    if [[ ! -d "$cloudflare_dir" ]]; then
+
+        error_exit \
+            "Cloudflare configuration directory not found: $cloudflare_dir"
+
+    fi
+
+
+    ########################################
+    # Validate Cloudflare configuration
+    ########################################
+
+    local cloudflare_config
+
+    cloudflare_config="$cloudflare_dir/cloudflare_real_ip.conf"
+
+    if [[ ! -f "$cloudflare_config" ]]; then
+
+        error_exit \
+            "Cloudflare real-IP configuration not found: $cloudflare_config"
+
+    fi
+
+
+    ########################################
+    # Start temporary NGINX validation
+    # container
+    ########################################
 
     info "Starting temporary NGINX validation container..."
 
+
     if docker run --rm \
         --name nginx-config-test \
+        --add-host php:127.0.0.1 \
         -v "$nginx_config:/etc/nginx/nginx.conf:ro" \
         -v "$nginx_conf_dir:/etc/nginx/conf.d:ro" \
         -v "$domains_dir:/var/www/domains:ro" \
+        -v "$cloudflare_dir:/etc/nginx/cloudflare:ro" \
         nginx:latest \
         nginx -t; then
 
         success "NGINX configuration validation passed."
 
         return 0
+
     fi
 
+
+    ########################################
+    # Validation failed
+    ########################################
 
     error_exit \
         "NGINX configuration validation failed. Installation aborted."
 
     return 1
 }
-
 
 ## NGINX Reload ##
 reload_nginx() {
