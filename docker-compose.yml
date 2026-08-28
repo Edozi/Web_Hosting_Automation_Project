@@ -28,8 +28,7 @@ services:
 
     container_name: webserver_php
 
-    environment:
-      SERVER_PUBLIC_IP: ${SERVER_PUBLIC_IP}
+    
 
     volumes:
       - ./domains:/var/www/domains
