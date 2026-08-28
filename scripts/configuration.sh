@@ -211,7 +211,21 @@ ensure_default_nginx_configuration() {
     cat > "$default_config" <<'EOF'
 server {
     listen 80 default_server;
+    listen [::]:80 default_server;
     server_name _;
+
+    return 403 "Access Denied: Unrecognized Domain Name";
+}
+
+# Default HTTPS server
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+
+    server_name _;
+
+    ssl_certificate /etc/letsencrypt/live/{{DOMAIN}}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{DOMAIN}}/privkey.pem;
 
     return 403 "Access Denied: Unrecognized Domain Name";
 }
