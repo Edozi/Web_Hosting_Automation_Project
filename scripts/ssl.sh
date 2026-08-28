@@ -6,6 +6,21 @@ NGINX_SSL_TEMPLATE="${NGINX_DIR}/domain_ssl_template.conf"
 SSL_ENABLED=false
 SSL_EMAIL=""
 
+initialize_ssl_directories() {
+
+    info "Preparing SSL directories..."
+
+    mkdir -p "$CERTBOT_WEBROOT/.well-known/acme-challenge" || \
+        error_exit \
+            "Failed to create Certbot webroot directory."
+
+    mkdir -p "$LETSENCRYPT_DIR" || \
+        error_exit \
+            "Failed to create Let's Encrypt directory."
+
+    success "SSL directories prepared."
+}
+
 collect_ssl_settings() {
     SSL_ENABLED=false
     SSL_EMAIL=""
@@ -42,12 +57,16 @@ collect_ssl_settings() {
             echo "[ERROR] Please enter a valid email address."
             continue
         fi
+        
 
         break
     done
 
+    initialize_ssl_directories
+
     echo "[SUCCESS] SSL/TLS enabled."
     echo "[INFO] Let's Encrypt email: ${SSL_EMAIL}"
+    
 }
 
 
@@ -57,7 +76,7 @@ request_ssl_certificate() {
 
     info "Requesting SSL certificate for '$domain'..."
 
-    if docker compose exec -T nginx certbot certonly \
+    if MSYS_NO_PATHCONV=1 docker compose exec -T nginx certbot certonly \
         --webroot \
         --webroot-path=/var/www/certbot \
         --non-interactive \
@@ -70,10 +89,12 @@ request_ssl_certificate() {
         return 0
     fi
 
-    error "Failed to obtain SSL certificate for '$domain'."
+    error_exit "Failed to obtain SSL certificate for '$domain'."
 
     return 1
-}generate_ssl_domain_configuration() {
+}
+
+generate_ssl_domain_configuration() {
 
     local domain="$1"
     local output="${NGINX_CONF_DIR}/${domain}.conf"
@@ -115,14 +136,14 @@ setup_ssl_for_domains() {
 
         ##--- Request certificate ---##
         if ! request_ssl_certificate "$domain"; then
-            error "SSL certificate could not be obtained for '$domain'."
+            error_exit "SSL certificate could not be obtained for '$domain'."
             continue
         fi
 
 
         ##--- Generate HTTPS NGINX configuration ---##
         if ! generate_ssl_domain_configuration "$domain"; then
-            error "Failed to generate HTTPS configuration for '$domain'."
+            error_exit "Failed to generate HTTPS configuration for '$domain'."
             continue
         fi
 

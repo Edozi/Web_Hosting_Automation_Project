@@ -5,8 +5,9 @@ source scripts/validation.sh
 source scripts/docker.sh
 source scripts/domain.sh
 source scripts/configuration.sh
-source scripts/cloudflare.sh
 source scripts/ssl.sh
+source scripts/cloudflare.sh
+
 
 ## Global Variables ##
 readonly OPERATION_ID="$(date '+%Y%m%d-%H%M%S')"
