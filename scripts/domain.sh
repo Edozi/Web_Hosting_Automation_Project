@@ -49,7 +49,7 @@ $domain_name = htmlspecialchars($_SERVER['HTTP_HOST'] ?? 'Your Application');
 $remote_addr = htmlspecialchars($_SERVER['REMOTE_ADDR'] ?? 'Not available');
 $cf_connecting_ip = htmlspecialchars($_SERVER['HTTP_CF_CONNECTING_IP'] ?? 'Not present');
 $x_forwarded_for = htmlspecialchars($_SERVER['HTTP_X_FORWARDED_FOR'] ?? 'Not present');
-$server_addr = htmlspecialchars($_SERVER['SERVER_ADDR'] ?? 'Not available');
+$server_public_ip = htmlspecialchars(getenv('SERVER_PUBLIC_IP') ?: 'Not configured');
 $request_method = htmlspecialchars($_SERVER['REQUEST_METHOD'] ?? 'Not available');
 ?>
 <!DOCTYPE html>
@@ -165,7 +165,7 @@ $request_method = htmlspecialchars($_SERVER['REQUEST_METHOD'] ?? 'Not available'
                     Server Address
                 </div>
                 <div class="text-white font-medium text-sm font-mono break-all">
-                    <?php echo $server_addr; ?>
+                    <?php echo $server_public_ip; ?>
                 </div>
             </div>
 
