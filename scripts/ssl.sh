@@ -21,53 +21,142 @@ initialize_ssl_directories() {
     success "SSL directories prepared."
 }
 
+
 collect_ssl_settings() {
+
+    local mode="${1:-install}"
+
     SSL_ENABLED=false
     SSL_EMAIL=""
 
+
+    ########################################
+    # Existing installation
+    ########################################
+
+    if [[ "$mode" == "add" ]]; then
+
+        ##--- Load existing SSL settings ---##
+
+        if [[ -f ".env" ]]; then
+
+            SSL_ENABLED="$(grep '^SSL_ENABLED=' .env | cut -d '=' -f2-)"
+            SSL_EMAIL="$(grep '^SSL_EMAIL=' .env | cut -d '=' -f2-)"
+
+        fi
+
+
+        ##--- Validate existing SSL settings ---##
+
+        if [[ "$SSL_ENABLED" == "true" ]]; then
+
+            if [[ -z "$SSL_EMAIL" ]]; then
+
+                error_exit \
+                    "SSL is enabled but SSL email is not configured."
+
+            fi
+
+            info "SSL/TLS is already enabled."
+            info "Using existing Let's Encrypt email: ${SSL_EMAIL}"
+
+            initialize_ssl_directories
+
+            return 0
+
+        fi
+
+
+        info "SSL/TLS is currently disabled."
+
+        return 0
+
+    fi
+
+
+    ########################################
+    # Initial installation
+    ########################################
+
     while true; do
-        read -rp "Enable SSL/TLS for the domains? (y/n): " ssl_choice
+
+        read -rp \
+            "Enable SSL/TLS for the domains? (y/n): " \
+            ssl_choice
 
         case "$ssl_choice" in
+
             y|Y)
+
                 SSL_ENABLED=true
+
                 break
                 ;;
 
             n|N)
+
                 SSL_ENABLED=false
+
                 return 0
                 ;;
 
             *)
+
                 echo "[ERROR] Please enter 'y' or 'n'."
                 ;;
+
         esac
+
     done
+
+
+    ########################################
+    # Collect Let's Encrypt email
+    ########################################
 
     while true; do
-        read -rp "Enter email address for Let's Encrypt: " SSL_EMAIL
+
+        read -rp \
+            "Enter email address for Let's Encrypt: " \
+            SSL_EMAIL
+
 
         if [[ -z "$SSL_EMAIL" ]]; then
+
             echo "[ERROR] Email address cannot be empty."
+
             continue
+
         fi
+
 
         if [[ ! "$SSL_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+
             echo "[ERROR] Please enter a valid email address."
+
             continue
+
         fi
-        
+
 
         break
+
     done
+
+
+    ########################################
+    # Initialize SSL directories
+    ########################################
 
     initialize_ssl_directories
 
-    echo "[SUCCESS] SSL/TLS enabled."
-    echo "[INFO] Let's Encrypt email: ${SSL_EMAIL}"
-    
+
+    success "SSL/TLS enabled."
+    info "Let's Encrypt email: ${SSL_EMAIL}"
+
 }
+
+
 
 
 request_ssl_certificate() {
@@ -148,14 +237,19 @@ setup_ssl_for_domains() {
     info "Configuring SSL/TLS for domains..."
 
 
+    ##--- Ensure cron is available ---##
+
+    validate_cron
+
+    ensure_cron_service
+
+
+    ##--- Configure certificates ---##
+
     for domain in "${DOMAINS[@]}"; do
 
         info "Checking SSL certificate for '$domain'..."
 
-
-        ########################################
-        # Check existing certificate
-        ########################################
 
         if certificate_exists "$domain"; then
 
@@ -168,16 +262,16 @@ setup_ssl_for_domains() {
                 "No SSL certificate found for '$domain'."
 
             if ! request_ssl_certificate "$domain"; then
+
                 error_exit \
                     "Failed to obtain SSL certificate for '$domain'."
+
             fi
 
         fi
 
 
-        ########################################
-        # Generate HTTPS configuration
-        ########################################
+        ##--- Generate HTTPS configuration ---##
 
         if ! generate_ssl_domain_configuration "$domain"; then
 
@@ -189,9 +283,7 @@ setup_ssl_for_domains() {
     done
 
 
-    ########################################
-    # Validate HTTPS configuration
-    ########################################
+    ##--- Validate HTTPS configuration ---##
 
     info "Validating HTTPS NGINX configuration..."
 
@@ -203,9 +295,7 @@ setup_ssl_for_domains() {
     fi
 
 
-    ########################################
-    # Reload NGINX
-    ########################################
+    ##--- Reload NGINX ---##
 
     info "Reloading NGINX..."
 
@@ -217,8 +307,75 @@ setup_ssl_for_domains() {
 
     fi
 
-
     success "SSL/TLS configuration completed successfully."
 
     return 0
+}
+
+
+setup_ssl_renewal_cron() {
+
+    info "Configuring automatic SSL certificate renewal..."
+
+
+    ########################################
+    # Determine project directory
+    ########################################
+
+    local project_directory
+
+    project_directory="$(pwd)"
+
+
+    ########################################
+    # Define cron command
+    ########################################
+
+    local cron_command
+
+    cron_command="0 3 * * * cd ${project_directory} && docker compose exec -T nginx certbot renew --quiet --deploy-hook \"nginx -s reload\""
+
+
+    ########################################
+    # Check whether cron job already exists
+    ########################################
+
+    if crontab -l 2>/dev/null | grep -Fq \
+        "docker compose exec -T nginx certbot renew"; then
+
+        info "SSL renewal cron job already exists."
+
+        return 0
+
+    fi
+
+
+    ########################################
+    # Add cron job
+    ########################################
+
+    (
+        crontab -l 2>/dev/null
+        echo "$cron_command"
+    ) | crontab -
+
+
+    ########################################
+    # Verify cron job
+    ########################################
+
+    if crontab -l 2>/dev/null | grep -Fq \
+        "docker compose exec -T nginx certbot renew"; then
+
+        success "Automatic SSL certificate renewal configured."
+        info "Certbot will check certificates daily at 03:00."
+
+        return 0
+
+    fi
+
+
+    error_exit \
+        "Failed to configure automatic SSL certificate renewal."
+
 }

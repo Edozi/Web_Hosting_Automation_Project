@@ -1,6 +1,7 @@
 ## Cloudflare Configuration ##
 CLOUDFLARE_IPV4_URL="https://www.cloudflare.com/ips-v4/"
 CLOUDFLARE_IPV6_URL="https://www.cloudflare.com/ips-v6/"
+CLOUDFLARE_ETAG_FILE="./nginx/cloudflare/cloudflare_ip_ranges.etag"
 
 CLOUDFLARE_DIR="./nginx/cloudflare"
 CLOUDFLARE_REAL_IP_CONFIG="${CLOUDFLARE_DIR}/cloudflare_real_ip.conf"
@@ -117,6 +118,8 @@ configure_cloudflare() {
     download_cloudflare_ips
 
     generate_cloudflare_real_ip_configuration
+
+    setup_cloudflare_update_cron
 
     success "Cloudflare integration configured successfully."
 
@@ -344,4 +347,31 @@ EOF
 
     success "Cloudflare configuration updated successfully."
 
+}
+
+setup_cloudflare_update_cron() {
+
+    info "Configuring automatic Cloudflare IP range updates..."
+
+    local project_directory
+    project_directory="$(pwd)"
+
+    local cron_command
+    cron_command="0 2 * * * cd ${project_directory} && bash install.sh --action update-cloudflare"
+
+    if crontab -l 2>/dev/null | grep -Fq \
+        "bash install.sh --action update-cloudflare"; then
+
+        info "Cloudflare update cron job already exists."
+
+        return 0
+    fi
+
+    (
+        crontab -l 2>/dev/null
+        echo "$cron_command"
+    ) | crontab -
+
+    success "Automatic Cloudflare IP update configured."
+    info "Cloudflare IP ranges will be checked daily at 02:00."
 }

@@ -16,50 +16,18 @@ ENV_FILE=".env"
 NGINX_CONTAINER="webserver_nginx"
 
 # Install workflow ##
-# install_workflow() {
-
-#     validate_install_arguments
-
-#     generate_env 
-
-#     initialize_installation_log
-
-#     check_docker
-
-#     wait_for_docker
-
-#     build_images
-
-#     start_containers
-
-#     collect_domains "add"
-
-#     add_installation_domains
-
-#     echo "Operation Result : SUCCESS" >> "$LOG_FILE"
-#     echo "================================================================================" >> "$LOG_FILE"
-#     echo >> "$LOG_FILE"
-
-#     success "Installation completed successfully."
-
-# }
-
 install_workflow() {
 
     validate_install_arguments
-
     initialize_installation_log
 
     ##--- Collect installation configuration ---##
-
     collect_domains "add"
-
     collect_server_configuration
-
     collect_domain_configurations
 
     ##--- SSL configuration ---##
-    collect_ssl_settings
+    collect_ssl_settings "install"
 
     ## Cloud flare integration
     configure_cloudflare
@@ -69,45 +37,26 @@ install_workflow() {
 
 
     ##--- Generate environment configuration ---##
-
     generate_env
 
     install_custom_server_configuration
 
     ##--- Create domains and NGINX configurations ---##
-
     add_installation_domains
 
-
-    ##--- Docker validation ---##
-
     check_docker
-
     wait_for_docker
-
-
-    ##--- Build Docker environment ---##
-
     build_images
-
-
-    ##--- Validate generated NGINX configuration ---##
 
     validate_nginx_configuration
 
-
-    ##--- Start containers ---##
-
     start_containers
-
-
-    ##--- Validate running NGINX ---##
 
     validate_nginx
 
-
     ##--- Configure SSL ---##
     setup_ssl_for_domains
+    setup_ssl_renewal_cron
 
 
     ##--- Final NGINX validation ---##
@@ -144,10 +93,13 @@ main() {
             collect_domains "add"
             collect_server_configuration
             collect_domain_configurations
+            collect_ssl_settings "add"
             ensure_default_nginx_configuration
             add_installation_domains
             validate_nginx_configuration
             reload_nginx
+            setup_ssl_for_domains
+
             success "Domain addition completed successfully."
             ;;
 

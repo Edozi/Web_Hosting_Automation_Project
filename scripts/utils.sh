@@ -121,3 +121,80 @@ install_package() {
 
     success "Package installed successfully: $package"
 }
+
+validate_cron() {
+
+    info "Checking cron availability..."
+
+    if command -v crontab >/dev/null 2>&1; then
+
+        success "crontab is already installed."
+
+        return 0
+    fi
+
+
+    info "crontab not found. Installing cron package..."
+
+
+    if command -v apt-get >/dev/null 2>&1; then
+
+        install_package "cron"
+
+    elif command -v dnf >/dev/null 2>&1; then
+
+        install_package "cronie"
+
+    elif command -v yum >/dev/null 2>&1; then
+
+        install_package "cronie"
+
+    elif command -v apk >/dev/null 2>&1; then
+
+        install_package "dcron"
+
+    else
+
+        error_exit \
+            "Unable to determine the appropriate cron package."
+
+    fi
+
+
+    if ! command -v crontab >/dev/null 2>&1; then
+
+        error_exit \
+            "Cron installation completed, but crontab is still unavailable."
+
+    fi
+
+
+    success "Cron is available."
+
+}
+
+ensure_cron_service() {
+
+    info "Ensuring cron service is running..."
+
+
+    if command -v systemctl >/dev/null 2>&1; then
+
+        if sudo systemctl enable --now cron >/dev/null 2>&1; then
+
+            success "Cron service is enabled and running."
+
+            return 0
+
+        fi
+
+        error_exit \
+            "Failed to enable and start cron service."
+
+    fi
+
+
+    info \
+        "systemctl is unavailable. Assuming cron service is managed externally."
+
+}
