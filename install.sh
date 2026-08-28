@@ -58,6 +58,7 @@ install_workflow() {
     setup_ssl_for_domains
     setup_ssl_renewal_cron
 
+    add_default_https_configuration
 
     ##--- Final NGINX validation ---##
     validate_nginx_configuration true

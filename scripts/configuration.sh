@@ -221,7 +221,31 @@ server {
 
     return 403 "Access Denied: Unrecognized Domain Name";
 }
+EOF
 
+    success "Default NGINX catch-all configuration created."
+}
+
+add_default_https_configuration() {
+
+    local default_config="${NGINX_CONF_DIR}/default.conf"
+
+    local certificate_domain=""
+
+    if [[ ! -f "$default_config" ]]; then
+        error_exit "Default NGINX configuration not found."
+    fi
+
+    certificate_domain="$(find_available_certificate)"
+
+    if [[ -z "$certificate_domain" ]]; then
+        info "No Let's Encrypt certificate available. Skipping default HTTPS configuration."
+        return 0
+    fi
+
+    cat >> "$default_config" <<EOF
+
+# Default HTTPS server
 server {
     listen 443 ssl default_server;
     listen [::]:443 ssl default_server;
@@ -235,5 +259,5 @@ server {
 }
 EOF
 
-    success "Default NGINX catch-all configuration created."
+    success "Default HTTPS NGINX configuration added using certificate: ${certificate_domain}"
 }
