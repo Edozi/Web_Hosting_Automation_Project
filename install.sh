@@ -111,7 +111,7 @@ install_workflow() {
 
 
     ##--- Final NGINX validation ---##
-    validate_nginx_configuration
+    validate_nginx_configuration true
     validate_nginx
 
 

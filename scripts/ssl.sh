@@ -93,6 +93,21 @@ request_ssl_certificate() {
     return 1
 }
 
+certificate_exists() {
+
+    local domain="$1"
+
+    if MSYS_NO_PATHCONV=1 docker compose exec -T nginx \
+        test -f "/etc/letsencrypt/live/${domain}/fullchain.pem" &&
+       MSYS_NO_PATHCONV=1 docker compose exec -T nginx \
+        test -f "/etc/letsencrypt/live/${domain}/privkey.pem"; then
+
+        return 0
+    fi
+
+    return 1
+}
+
 generate_ssl_domain_configuration() {
 
     local domain="$1"
@@ -123,46 +138,85 @@ generate_ssl_domain_configuration() {
 setup_ssl_for_domains() {
 
     if [[ "$SSL_ENABLED" != true ]]; then
+
         info "SSL/TLS is disabled. Skipping SSL configuration."
+
         return 0
     fi
 
-    info "Starting SSL/TLS configuration..."
+
+    info "Configuring SSL/TLS for domains..."
+
 
     for domain in "${DOMAINS[@]}"; do
 
-        info "Processing SSL for '$domain'..."
+        info "Checking SSL certificate for '$domain'..."
 
-        ##--- Request certificate ---##
-        if ! request_ssl_certificate "$domain"; then
-            error_exit "SSL certificate could not be obtained for '$domain'."
-            continue
+
+        ########################################
+        # Check existing certificate
+        ########################################
+
+        if certificate_exists "$domain"; then
+
+            success \
+                "SSL certificate already exists for '$domain'."
+
+        else
+
+            info \
+                "No SSL certificate found for '$domain'."
+
+            if ! request_ssl_certificate "$domain"; then
+                error_exit \
+                    "Failed to obtain SSL certificate for '$domain'."
+            fi
+
         fi
 
 
-        ##--- Generate HTTPS NGINX configuration ---##
+        ########################################
+        # Generate HTTPS configuration
+        ########################################
+
         if ! generate_ssl_domain_configuration "$domain"; then
-            error_exit "Failed to generate HTTPS configuration for '$domain'."
-            continue
+
+            error_exit \
+                "Failed to generate HTTPS configuration for '$domain'."
+
         fi
 
     done
 
 
-    ##--- Validate new HTTPS configurations ---##
+    ########################################
+    # Validate HTTPS configuration
+    ########################################
+
     info "Validating HTTPS NGINX configuration..."
 
-    if ! validate_nginx_configuration; then
-        error_exit "HTTPS NGINX configuration validation failed."
+    if ! validate_nginx_configuration true; then
+
+        error_exit \
+            "HTTPS NGINX configuration validation failed."
+
     fi
 
 
-    ##--- Reload NGINX ---##
+    ########################################
+    # Reload NGINX
+    ########################################
+
     info "Reloading NGINX..."
 
-    if ! docker compose exec -T nginx nginx -s reload; then
-        error_exit "Failed to reload NGINX after SSL configuration."
+    if ! MSYS_NO_PATHCONV=1 docker compose exec -T nginx \
+        nginx -s reload; then
+
+        error_exit \
+            "Failed to reload NGINX after SSL configuration."
+
     fi
+
 
     success "SSL/TLS configuration completed successfully."
 

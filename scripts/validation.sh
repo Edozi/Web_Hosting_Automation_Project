@@ -148,7 +148,9 @@ validate_nginx() {
 
 validate_nginx_configuration() {
 
-    info "Validating NGINX configuration before startup..."
+    local ssl_validation="${1:-false}"
+
+    info "Validating NGINX configuration..."
 
 
     ########################################
@@ -159,11 +161,15 @@ validate_nginx_configuration() {
     local nginx_conf_dir
     local domains_dir
     local cloudflare_dir
+    local certbot_webroot
+    local letsencrypt_dir
 
     nginx_config="$(realpath ./nginx/nginx.conf)"
     nginx_conf_dir="$(realpath ./nginx/conf.d)"
     domains_dir="$(realpath ./domains)"
     cloudflare_dir="$(realpath ./nginx/cloudflare)"
+    certbot_webroot="$(realpath ./certbot-webroot)"
+    letsencrypt_dir="$(realpath ./letsencrypt)"
 
 
     ########################################
@@ -171,34 +177,32 @@ validate_nginx_configuration() {
     ########################################
 
     if [[ ! -f "$nginx_config" ]]; then
-
         error_exit \
             "NGINX configuration not found: $nginx_config"
-
     fi
 
 
     if [[ ! -d "$nginx_conf_dir" ]]; then
-
         error_exit \
             "NGINX configuration directory not found: $nginx_conf_dir"
-
     fi
 
 
     if [[ ! -d "$domains_dir" ]]; then
-
         error_exit \
             "Domains directory not found: $domains_dir"
-
     fi
 
 
     if [[ ! -d "$cloudflare_dir" ]]; then
-
         error_exit \
             "Cloudflare configuration directory not found: $cloudflare_dir"
+    fi
 
+
+    if [[ ! -d "$certbot_webroot" ]]; then
+        error_exit \
+            "Certbot webroot directory not found: $certbot_webroot"
     fi
 
 
@@ -211,9 +215,21 @@ validate_nginx_configuration() {
     cloudflare_config="$cloudflare_dir/cloudflare_real_ip.conf"
 
     if [[ ! -f "$cloudflare_config" ]]; then
-
         error_exit \
             "Cloudflare real-IP configuration not found: $cloudflare_config"
+    fi
+
+
+    ########################################
+    # Validate Let's Encrypt directory
+    ########################################
+
+    if [[ "$ssl_validation" == true ]]; then
+
+        if [[ ! -d "$letsencrypt_dir" ]]; then
+            error_exit \
+                "Let's Encrypt directory not found: $letsencrypt_dir"
+        fi
 
     fi
 
@@ -226,15 +242,43 @@ validate_nginx_configuration() {
     info "Starting temporary NGINX validation container..."
 
 
-    if docker run --rm \
-        --name nginx-config-test \
-        --add-host php:127.0.0.1 \
-        -v "$nginx_config:/etc/nginx/nginx.conf:ro" \
-        -v "$nginx_conf_dir:/etc/nginx/conf.d:ro" \
-        -v "$domains_dir:/var/www/domains:ro" \
-        -v "$cloudflare_dir:/etc/nginx/cloudflare:ro" \
-        nginx:latest \
-        nginx -t; then
+    local docker_args=(
+        docker run --rm
+        --name nginx-config-test
+        --add-host php:127.0.0.1
+
+        -v "$nginx_config:/etc/nginx/nginx.conf:ro"
+        -v "$nginx_conf_dir:/etc/nginx/conf.d:ro"
+        -v "$domains_dir:/var/www/domains:ro"
+        -v "$cloudflare_dir:/etc/nginx/cloudflare:ro"
+        -v "$certbot_webroot:/var/www/certbot:ro"
+    )
+
+
+    ########################################
+    # Mount certificates for SSL validation
+    ########################################
+
+    if [[ "$ssl_validation" == true ]]; then
+
+        docker_args+=(
+            -v "$letsencrypt_dir:/etc/letsencrypt:ro"
+        )
+
+    fi
+
+
+    ########################################
+    # Run NGINX validation
+    ########################################
+
+    docker_args+=(
+        nginx:latest
+        nginx -t
+    )
+
+
+    if "${docker_args[@]}"; then
 
         success "NGINX configuration validation passed."
 
@@ -248,7 +292,7 @@ validate_nginx_configuration() {
     ########################################
 
     error_exit \
-        "NGINX configuration validation failed. Installation aborted."
+        "NGINX configuration validation failed."
 
     return 1
 }
