@@ -6,6 +6,7 @@ source scripts/docker.sh
 source scripts/domain.sh
 source scripts/configuration.sh
 source scripts/cloudflare.sh
+source scripts/ssl.sh
 
 ## Global Variables ##
 readonly OPERATION_ID="$(date '+%Y%m%d-%H%M%S')"
@@ -56,6 +57,9 @@ install_workflow() {
 
     collect_domain_configurations
 
+    ##--- SSL configuration ---##
+    collect_ssl_settings
+
     ## Cloud flare integration
     configure_cloudflare
 
@@ -98,6 +102,15 @@ install_workflow() {
 
     ##--- Validate running NGINX ---##
 
+    validate_nginx
+
+
+    ##--- Configure SSL ---##
+    setup_ssl_for_domains
+
+
+    ##--- Final NGINX validation ---##
+    validate_nginx_configuration
     validate_nginx
 
 
