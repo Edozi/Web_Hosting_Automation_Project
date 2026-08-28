@@ -202,30 +202,34 @@ validate_server_configuration() {
 ensure_default_nginx_configuration() {
 
     local default_config="${NGINX_CONF_DIR}/default.conf"
+    local certificate_domain
 
-    if [[ -f "$default_config" ]]; then
-        echo "default config point"
-        return 0
-    fi
+    info "Preparing default NGINX configuration..."
 
-    cat > "$default_config" <<'EOF'
+    certificate_domain="$(find_available_certificate)" || {
+        error_exit "No usable Let's Encrypt certificate found."
+    }
+
+    info "Using certificate from domain: $certificate_domain"
+
+    cat > "$default_config" <<EOF
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
+
     server_name _;
 
     return 403 "Access Denied: Unrecognized Domain Name";
 }
 
-# Default HTTPS server
 server {
     listen 443 ssl default_server;
     listen [::]:443 ssl default_server;
 
     server_name _;
 
-    ssl_certificate /etc/letsencrypt/live/{{DOMAIN}}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/{{DOMAIN}}/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/${certificate_domain}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${certificate_domain}/privkey.pem;
 
     return 403 "Access Denied: Unrecognized Domain Name";
 }

@@ -198,3 +198,30 @@ ensure_cron_service() {
         "systemctl is unavailable. Assuming cron service is managed externally."
 
 }
+
+find_available_certificate() {
+    local letsencrypt_dir="./letsencrypt/live"
+    local domain
+    local cert_path
+    local key_path
+
+    if [[ ! -d "$letsencrypt_dir" ]]; then
+        return 1
+    fi
+
+    for domain_dir in "$letsencrypt_dir"/*; do
+        [[ -d "$domain_dir" ]] || continue
+
+        domain="$(basename "$domain_dir")"
+
+        cert_path="$domain_dir/fullchain.pem"
+        key_path="$domain_dir/privkey.pem"
+
+        if [[ -f "$cert_path" && -f "$key_path" ]]; then
+            echo "$domain"
+            return 0
+        fi
+    done
+
+    return 1
+}
