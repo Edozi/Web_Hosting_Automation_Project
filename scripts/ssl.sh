@@ -82,8 +82,7 @@ request_ssl_certificate() {
         --non-interactive \
         --agree-tos \
         --email "$SSL_EMAIL" \
-        -d "$domain" \
-        -d "www.$domain"; then
+        -d "$domain"; then
 
         success "SSL certificate obtained for '$domain'."
         return 0
