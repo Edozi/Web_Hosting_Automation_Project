@@ -579,3 +579,25 @@ load_custom_nginx_mounts() {
 
     done < "$mounts_file"
 }
+
+generate_custom_nginx_compose_mounts() {
+
+    local mount
+    local source
+    local destination
+    local mode
+
+    load_custom_nginx_mounts
+
+    for mount in "${CUSTOM_NGINX_MOUNTS[@]}"; do
+
+        IFS='|' read -r source destination mode <<< "$mount"
+
+        printf \
+            "      - %s:%s:%s\n" \
+            "$source" \
+            "$destination" \
+            "$mode"
+
+    done
+}
