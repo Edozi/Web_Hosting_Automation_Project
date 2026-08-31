@@ -28,8 +28,6 @@ services:
 
     container_name: webserver_php
 
-    
-
     volumes:
       - ./domains:/var/www/domains
 

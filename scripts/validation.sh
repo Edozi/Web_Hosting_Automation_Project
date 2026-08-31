@@ -11,17 +11,26 @@ Installation Process
 
 Domain Management Process
     Usage:
-        ./scripts/domain.sh <action> [domain]
+        ./install.sh <action> [domain]
 
     Actions:
-        add <domain>       Add a new domain
-        remove <domain>    Remove an existing domain
-        list               List configured domains
+        add-domain <domain>       Add a new domain
+        remove-domain <domain>    Remove an existing domain
+        list-domains              List configured domains
 
     Examples:
-        ./scripts/domain.sh add example.com
-        ./scripts/domain.sh remove example.com
-        ./scripts/domain.sh list
+        ./scripts/domain.sh add-domain example.com
+        ./scripts/domain.sh remove-domain example.com
+        ./scripts/domain.sh list-domains
+
+
+Other Server Processes
+    Usage:
+        ./install.sh <action>
+
+    Actions:
+        update-cloudflare         Update existing cloudflare configuration
+        remove                    Remove a containers and the existing mounts (Does not remove the mounts from the host)
 
 
 EOF
@@ -59,12 +68,6 @@ parse_arguments() {
                 shift 2
                 ;;
 
-            --domain-name)
-                require_argument "$@"
-                DOMAIN_NAME="$2"
-                shift 2
-                ;;
-
             -h|--help)
                 usage
                 exit 0
@@ -93,13 +96,8 @@ validate_install_arguments() {
 validate_domain() {
 
     # Basic domain validation.
-    #
-    # This intentionally does not attempt to implement the
-    # entire DNS/domain specification. It validates the format
-    # expected by this project.
 
     local domain="$1"
-
     if [[ ! "$domain" =~ ^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$ ]]; then
         error_exit "Invalid domain name: $domain"
     fi
@@ -124,10 +122,6 @@ validate_dependencies() {
         error_exit "NGINX configuration directory not found:"
         echo "        $NGINX_CONF_DIR"
     fi
-
-    # if ! docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1; then
-    #     error_exit "NGINX container '$NGINX_CONTAINER' does not exist."
-    # fi
 
     success "All dependencies are satisfied."
 }
@@ -196,10 +190,7 @@ validate_nginx_configuration() {
     info "Validating NGINX configuration..."
 
 
-    ########################################
-    # Define paths
-    ########################################
-
+    ## Define paths ##
     local nginx_config
     local nginx_conf_dir
     local domains_dir
@@ -215,21 +206,16 @@ validate_nginx_configuration() {
     letsencrypt_dir="$(realpath ./letsencrypt)"
 
 
-    ########################################
-    # Validate required files/directories
-    ########################################
-
+    ## Validate required files/directories ##
     if [[ ! -f "$nginx_config" ]]; then
         error_exit \
             "NGINX configuration not found: $nginx_config"
     fi
 
-
     if [[ ! -d "$nginx_conf_dir" ]]; then
         error_exit \
             "NGINX configuration directory not found: $nginx_conf_dir"
     fi
-
 
     if [[ ! -d "$domains_dir" ]]; then
         error_exit \
@@ -249,12 +235,8 @@ validate_nginx_configuration() {
     fi
 
 
-    ########################################
-    # Validate Cloudflare configuration
-    ########################################
-
+    ## Validate Cloudflare configuration ##
     local cloudflare_config
-
     cloudflare_config="$cloudflare_dir/cloudflare_real_ip.conf"
 
     if [[ ! -f "$cloudflare_config" ]]; then
@@ -263,10 +245,7 @@ validate_nginx_configuration() {
     fi
 
 
-    ########################################
-    # Validate Let's Encrypt directory
-    ########################################
-
+    ## Validate Let's Encrypt directory ##
     if [[ "$ssl_validation" == true ]]; then
 
         if [[ ! -d "$letsencrypt_dir" ]]; then
@@ -311,7 +290,6 @@ validate_nginx_configuration() {
     ########################################
     # Mount custom NGINX dependencies
     ########################################
-
     load_custom_nginx_mounts
     validate_custom_nginx_mounts
 
@@ -334,7 +312,6 @@ validate_nginx_configuration() {
     ########################################
     # Mount existing SSL certificates
     ########################################
-
     if has_existing_ssl_configuration; then
 
         docker_args+=(
@@ -355,7 +332,6 @@ validate_nginx_configuration() {
     ########################################
     # Run NGINX validation
     ########################################
-
     docker_args+=(
         nginx:latest
         nginx -t
@@ -369,11 +345,6 @@ validate_nginx_configuration() {
         return 0
 
     fi
-
-
-    ########################################
-    # Validation failed
-    ########################################
 
     error_exit \
         "NGINX configuration validation failed."
@@ -462,7 +433,6 @@ update_env_variable() {
             .env
 
     else
-
         echo "${key}=${value}" >> .env
 
     fi

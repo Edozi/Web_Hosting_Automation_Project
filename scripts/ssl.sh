@@ -6,6 +6,7 @@ NGINX_SSL_TEMPLATE="${NGINX_DIR}/domain_ssl_template.conf"
 SSL_ENABLED=false
 SSL_EMAIL=""
 
+## Initialization of the SSL Directories ##
 initialize_ssl_directories() {
 
     info "Preparing SSL directories..."
@@ -21,86 +22,56 @@ initialize_ssl_directories() {
     success "SSL directories prepared."
 }
 
-
+## Requesting SSL details for SSL configuration ##
 collect_ssl_settings() {
 
     local mode="${1:-install}"
     local existing_email=""
     local email_choice
 
-
-    ########################################
-    # SSL is always enabled
-    ########################################
-
+    # SSL is always enabled #
     SSL_ENABLED=true
 
-
-    ########################################
-    # Adding domains
-    ########################################
-
+    # Adding domains #
     if [[ "$mode" == "add" ]]; then
-
-        ########################################
-        # Load existing SSL email
-        ########################################
-
+        # Load existing SSL email #
         if [[ -f ".env" ]]; then
-
             existing_email="$(
                 grep '^SSL_EMAIL=' .env \
                 | cut -d '=' -f2-
             )"
-
         fi
 
-
-        ########################################
-        # Existing email found
-        ########################################
-
+        # Existing email found #
         if [[ -n "$existing_email" ]]; then
-
             info "SSL/TLS is enabled."
             info "Current Let's Encrypt email: ${existing_email}"
 
             echo
-
             read -rp \
                 "Would you like to use this email for the new domain? [Y/n]: " \
                 email_choice
 
-
             case "$email_choice" in
-
                 n|N|no|NO)
-
                     SSL_EMAIL=""
-
                     while true; do
-
                         read -rp \
                             "Enter a new email address for Let's Encrypt: " \
                             SSL_EMAIL
 
                         if [[ -z "$SSL_EMAIL" ]]; then
-
                             warning \
                                 "Email address cannot be empty."
 
                             continue
-
                         fi
 
-
                         if [[ ! "$SSL_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
-
                             warning \
                                 "Please enter a valid email address."
 
                             continue
-
                         fi
 
                         break
@@ -125,10 +96,7 @@ collect_ssl_settings() {
             esac
 
 
-        ########################################
-        # No existing email
-        ########################################
-
+        ## No existing email ##
         else
 
             warning \
@@ -170,7 +138,6 @@ collect_ssl_settings() {
         update_env_variable "SSL_ENABLED" "true"
         update_env_variable "SSL_EMAIL" "$SSL_EMAIL"
 
-
         initialize_ssl_directories
 
         return 0
@@ -181,9 +148,7 @@ collect_ssl_settings() {
     ########################################
     # Initial installation
     ########################################
-
     info "SSL/TLS will be enabled for hosted domains."
-
     while true; do
 
         read -rp \
@@ -215,23 +180,16 @@ collect_ssl_settings() {
     done
 
 
-    ########################################
-    # Initialize SSL directories
-    ########################################
-
+    ## Initialize SSL directories ##
     initialize_ssl_directories
 
 
     success "SSL/TLS enabled."
     info "Let's Encrypt email: ${SSL_EMAIL}"
-
 }
 
-
-
-
+## Sending request to Lets Encrypt for the Certificate ##
 request_ssl_certificate() {
-
     local domain="$1"
 
     info "Requesting SSL certificate for '$domain'..."
@@ -253,8 +211,8 @@ request_ssl_certificate() {
     return 1
 }
 
+## Checking if a a certificate for the requested domain exists ##
 certificate_exists() {
-
     local domain="$1"
 
     if MSYS_NO_PATHCONV=1 docker compose exec -T nginx \
@@ -268,6 +226,7 @@ certificate_exists() {
     return 1
 }
 
+## Generates the HTTPS domain block for the domain ##
 generate_ssl_domain_configuration() {
 
     local domain="$1"
@@ -295,6 +254,7 @@ generate_ssl_domain_configuration() {
     return 0
 }
 
+## SSL main configuration function ##
 setup_ssl_for_domains() {
 
     if [[ "$SSL_ENABLED" != true ]]; then
@@ -309,26 +269,20 @@ setup_ssl_for_domains() {
 
 
     ##--- Ensure cron is available ---##
-
     validate_cron
-
     ensure_cron_service
 
 
     ##--- Configure certificates ---##
-
     for domain in "${DOMAINS[@]}"; do
 
         info "Checking SSL certificate for '$domain'..."
 
-
         if certificate_exists "$domain"; then
-
             success \
                 "SSL certificate already exists for '$domain'."
 
         else
-
             info \
                 "No SSL certificate found for '$domain'."
 
@@ -343,7 +297,6 @@ setup_ssl_for_domains() {
 
 
         ##--- Generate HTTPS configuration ---##
-
         if ! generate_ssl_domain_configuration "$domain"; then
 
             error_exit \
@@ -355,7 +308,6 @@ setup_ssl_for_domains() {
 
 
     ##--- Validate HTTPS configuration ---##
-
     info "Validating HTTPS NGINX configuration..."
 
     if ! validate_nginx_configuration true; then
@@ -367,7 +319,6 @@ setup_ssl_for_domains() {
 
 
     ##--- Reload NGINX ---##
-
     info "Reloading NGINX..."
 
     if ! MSYS_NO_PATHCONV=1 docker compose exec -T nginx \
@@ -384,36 +335,23 @@ setup_ssl_for_domains() {
 }
 
 
+## SSL Renewal Cron Setup ##
 setup_ssl_renewal_cron() {
 
     info "Configuring automatic SSL certificate renewal..."
 
-
-    ########################################
-    # Determine project directory
-    ########################################
-
     local project_directory
-
     project_directory="$(pwd)"
 
 
-    ########################################
-    # Define cron command
-    ########################################
-
+    # Cron command definition ##
     local cron_command
-
     cron_command="0 3 * * * cd ${project_directory} && docker compose exec -T nginx certbot renew --quiet --deploy-hook \"nginx -s reload\""
 
 
-    ########################################
-    # Check whether cron job already exists
-    ########################################
-
+    # Check whether cron job already exists ##
     if crontab -l 2>/dev/null | grep -Fq \
         "docker compose exec -T nginx certbot renew"; then
-
         info "SSL renewal cron job already exists."
 
         return 0
@@ -424,17 +362,13 @@ setup_ssl_renewal_cron() {
     ########################################
     # Add cron job
     ########################################
-
     (
         crontab -l 2>/dev/null
         echo "$cron_command"
     ) | crontab -
 
 
-    ########################################
-    # Verify cron job
-    ########################################
-
+    ## Cron job verification ##
     if crontab -l 2>/dev/null | grep -Fq \
         "docker compose exec -T nginx certbot renew"; then
 
@@ -444,7 +378,6 @@ setup_ssl_renewal_cron() {
         return 0
 
     fi
-
 
     error_exit \
         "Failed to configure automatic SSL certificate renewal."

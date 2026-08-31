@@ -1,7 +1,7 @@
 #!/bin/bash
 
 
-## Global Paths ##
+## Global Paths and Variables##
 DOMAINS_DIR="./domains"
 NGINX_DIR="./nginx"
 NGINX_CONF_DIR="${NGINX_DIR}/conf.d"
@@ -15,7 +15,6 @@ CUSTOM_NGINX_CONF="${CUSTOM_DIR}/nginx.conf"
 
 declare -A DOMAIN_CONFIGS
 SERVER_CONFIG=""
-
 
 
 ##--- Create Domain ---##
@@ -206,7 +205,6 @@ EOF
 
 ##--- Remove Domain ---##
 remove_domains() {
-
     if ! collect_domains "remove"; then
         return 0
     fi
@@ -429,41 +427,3 @@ confirm_domain_removal() {
             ;;
     esac
 }
-
-
-
-
-
-
-########################################
-# Domain Management Workflow
-########################################
-
-# domain_workflow() {
-
-#     case "$ACTION" in
-
-#         add-domain)
-
-#             create_domain
-#             ;;
-
-#         remove-domain)
-
-#             remove_domain
-#             ;;
-
-#         list-domains)
-
-#             list_domains
-#             ;;
-
-#         *)
-
-#             error_exit "Invalid domain action: '$ACTION'."
-
-#             ;;
-
-#     esac
-
-# }

@@ -266,7 +266,7 @@ EOF
     # Restore HTTPS catch-all if necessary
     ########################################
 
-    if [[ "$had_https" == true ]]; then
+    if [[ "$had_https" == true  ]] && has_existing_https_configuration_file; then
 
         info "Restoring existing HTTPS catch-all..."
 
@@ -276,6 +276,30 @@ EOF
 
 
     success "Default NGINX catch-all configuration created."
+}
+
+has_existing_https_configuration_file() {
+
+    local nginx_conf_dir
+    local config_file
+
+    nginx_conf_dir="$(realpath ./nginx/conf.d)"
+
+    while IFS= read -r config_file; do
+
+        [[ "$(basename "$config_file")" == "default.conf" ]] && continue
+
+        # Found a .conf file other than default.conf
+        return 0
+
+    done < <(
+        find "$nginx_conf_dir" \
+            -maxdepth 1 \
+            -type f \
+            -name "*.conf"
+    )
+
+    return 1
 }
 
 
@@ -352,7 +376,6 @@ EOF
 has_custom_domain_configuration() {
 
     local domain
-
     for domain in "${DOMAINS[@]}"; do
 
         if [[ -n "${DOMAIN_CONFIGS[$domain]:-}" ]]; then
@@ -360,7 +383,6 @@ has_custom_domain_configuration() {
         fi
 
     done
-
     return 1
 }
 

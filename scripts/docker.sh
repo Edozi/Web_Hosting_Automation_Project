@@ -1,7 +1,5 @@
 #!/bin/bash
 
-source scripts/utils.sh
-
 ########################################
 # Verify Docker is installed
 ########################################
@@ -27,47 +25,6 @@ wait_for_docker() {
     else
         error_exit "Docker has failed to start. Please start the docker service."
     fi
-
-
-}
-
-
-## Get the compose file to be used ##
-get_compose_file() {
-
-    if [[ "$ACTION" == "install" ]]; then
-        case "$ROLE" in
-            master)
-                echo "docker-compose.master.yml"
-                ;;
-            slave)
-                echo "docker-compose.slave.yml"
-                ;;
-            *)
-                error_exit "Unable to determine Compose file for role '$ROLE'."
-                ;;
-        esac
-
-        return
-    fi
-
-    local container
-    container="$(get_current_container)"
-
-    case "$container" in
-        "$MASTER_CONTAINER")
-            echo "docker-compose.master.yml"
-            ;;
-
-        "$SLAVE_CONTAINER")
-            echo "docker-compose.slave.yml"
-            ;;
-
-        *)
-            error_exit \
-                "Unable to determine Compose file for container '$container'."
-            ;;
-    esac
 }
 
 ########################################
@@ -86,7 +43,6 @@ build_images() {
         error_exit "Failed to build Docker images."
     fi
 }
-
 
 ## Start Docker containers ##
 start_containers() {
@@ -164,7 +120,6 @@ rebuild_containers() {
 # Show container status
 ########################################
 show_container_status() {
-
     print_header "Container Status"
 
     if docker compose --env-file "$(get_env_file)" ps; then
