@@ -146,6 +146,49 @@ validate_nginx() {
 }
 
 
+has_existing_ssl_configuration() {
+
+    local nginx_conf_dir
+    local letsencrypt_dir
+    local config_file
+    local certificate_domain
+
+    nginx_conf_dir="$(realpath ./nginx/conf.d)"
+    letsencrypt_dir="$(realpath ./letsencrypt)"
+
+    [[ -d "$letsencrypt_dir/live" ]] || return 1
+
+    while IFS= read -r config_file; do
+
+        [[ "$(basename "$config_file")" == "default.conf" ]] && continue
+
+        while IFS= read -r certificate_domain; do
+
+            [[ -z "$certificate_domain" ]] && continue
+
+            if [[ -f "$letsencrypt_dir/live/$certificate_domain/fullchain.pem" ]] &&
+               [[ -f "$letsencrypt_dir/live/$certificate_domain/privkey.pem" ]]; then
+
+                return 0
+            fi
+
+        done < <(
+            sed -n \
+                's|^[[:space:]]*ssl_certificate[[:space:]]\+/etc/letsencrypt/live/\([^/]\+\)/fullchain\.pem;.*|\1|p' \
+                "$config_file"
+        )
+
+    done < <(
+        find "$nginx_conf_dir" \
+            -maxdepth 1 \
+            -type f \
+            -name "*.conf"
+    )
+
+    return 1
+}
+
+
 validate_nginx_configuration() {
 
     local ssl_validation="${1:-false}"
@@ -231,6 +274,17 @@ validate_nginx_configuration() {
                 "Let's Encrypt directory not found: $letsencrypt_dir"
         fi
 
+        docker_args+=(
+            -v "$letsencrypt_dir:/etc/letsencrypt:ro"
+        )
+
+        info "Let's Encrypt certificates mounted for HTTPS validation."
+
+    else
+
+        info "HTTP-only NGINX validation."
+        info "Skipping Let's Encrypt certificate mount."
+
     fi
 
 
@@ -256,14 +310,22 @@ validate_nginx_configuration() {
 
 
     ########################################
-    # Mount certificates for SSL validation
+    # Mount existing SSL certificates
     ########################################
 
-    if [[ "$ssl_validation" == true ]]; then
+    if has_existing_ssl_configuration; then
 
         docker_args+=(
             -v "$letsencrypt_dir:/etc/letsencrypt:ro"
         )
+
+        info "Existing domain and SSL certificate detected."
+        info "Mounting Let's Encrypt certificates for NGINX validation."
+
+    else
+
+        info "No existing SSL configuration detected."
+        info "Skipping Let's Encrypt certificate mount."
 
     fi
 

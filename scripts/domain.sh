@@ -313,7 +313,7 @@ collect_domains() {
     fi
 
 
-    ##--- Allow 0 only for removal ---##
+    ##--- Handle zero domains ---##
     if [[ "$domain_count" -eq 0 ]]; then
 
         if [[ "$operation" == "remove" ]]; then
@@ -321,11 +321,12 @@ collect_domains() {
             return 1
         fi
 
-        error_exit "Domain count must be greater than 0."
+        DOMAINS=()
+
+        info "No domains selected."
+
+        return 0
     fi
-
-
-    DOMAINS=()
 
 
     ##--- Collect domains ---##

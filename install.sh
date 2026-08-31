@@ -21,56 +21,170 @@ install_workflow() {
     validate_install_arguments
     initialize_installation_log
 
-    ##--- Collect installation configuration ---##
+
+    ########################################
+    # Collect installation configuration
+    ########################################
+
     collect_domains "add"
     collect_server_configuration
-    collect_domain_configurations
 
-    ##--- SSL configuration ---##
-    collect_ssl_settings "install"
 
-    ## Cloud flare integration
+    ########################################
+    # Existing installation state
+    ########################################
+
+    local existing_ssl=false
+
+    if has_existing_ssl_configuration; then
+        existing_ssl=true
+        info "Existing SSL configuration detected."
+    else
+        info "No existing SSL configuration detected."
+    fi
+
+
+    ########################################
+    # Domain-specific configuration
+    ########################################
+
+    if [[ ${#DOMAINS[@]} -gt 0 ]]; then
+
+        collect_domain_configurations
+        collect_ssl_settings "install"
+
+    else
+
+        info "No new domains configured."
+
+    fi
+
+
+    ########################################
+    # Cloudflare
+    ########################################
+
     configure_cloudflare
 
-    ## Prepare NGINX configuration ##
+
+    ########################################
+    # Prepare default NGINX configuration
+    ########################################
+
     ensure_default_nginx_configuration
 
 
-    ##--- Generate environment configuration ---##
+    ########################################
+    # Environment configuration
+    ########################################
+
     generate_env
 
     install_custom_server_configuration
 
-    ##--- Create domains and NGINX configurations ---##
-    add_installation_domains
+
+    ########################################
+    # Create new domains
+    ########################################
+
+    if [[ ${#DOMAINS[@]} -gt 0 ]]; then
+
+        add_installation_domains
+
+    else
+
+        info "No new domain configurations to create."
+
+    fi
+
+
+    ########################################
+    # Docker preparation
+    ########################################
 
     check_docker
     wait_for_docker
     build_images
 
-    validate_nginx_configuration
+
+    ########################################
+    # Initial validation
+    ########################################
+
+    if [[ "$existing_ssl" == true ]]; then
+
+        info "Existing HTTPS configuration detected."
+        add_default_https_configuration
+        validate_nginx_configuration true
+
+    else
+
+        validate_nginx_configuration false
+
+    fi
+
+
+    ########################################
+    # Start containers
+    ########################################
 
     start_containers
-
     validate_nginx
 
-    ##--- Configure SSL ---##
-    setup_ssl_for_domains
-    setup_ssl_renewal_cron
 
-    add_default_https_configuration
+    ########################################
+    # Configure new domains / SSL
+    ########################################
 
-    ##--- Final NGINX validation ---##
-    validate_nginx_configuration true
-    validate_nginx
+    if [[ ${#DOMAINS[@]} -gt 0 ]]; then
 
+        setup_ssl_for_domains
+
+        setup_ssl_renewal_cron
+
+        add_default_https_configuration
+
+        ########################################
+        # Final HTTPS validation
+        ########################################
+
+        validate_nginx_configuration true
+
+        reload_nginx
+
+        validate_nginx
+
+    elif [[ "$existing_ssl" == true ]]; then
+
+        ########################################
+        # Existing HTTPS installation
+        ########################################
+
+        info "Restoring existing HTTPS configuration."
+
+        validate_nginx_configuration true
+
+        reload_nginx
+
+        validate_nginx
+
+    else
+
+        info "No domains or existing SSL configuration."
+        info "Server started with HTTP configuration only."
+
+    fi
+
+
+    ########################################
+    # Complete installation
+    ########################################
 
     echo "Operation Result : SUCCESS" >> "$LOG_FILE"
     echo "================================================================================" >> "$LOG_FILE"
     echo >> "$LOG_FILE"
 
     success "Installation completed successfully."
-
 }
 
 

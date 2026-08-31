@@ -6,6 +6,15 @@ __pycache__/
 # C extensions
 *.so
 
+# Test IP address files
+nginx/conf.d/*
+!nginx/conf.d/.gitkeep
+domains/*
+!domains/default/
+
+# Existing SSL Certificates
+letsencrypt/
+
 # Distribution / packaging
 .Python
 build/
@@ -163,12 +172,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
-# Test IP address files
-nginx/conf.d/*
-!nginx/conf.d/.gitkeep
-domains/*
-!domains/.gitkeep
 
 # Spyder project settings
 .spyderproject
