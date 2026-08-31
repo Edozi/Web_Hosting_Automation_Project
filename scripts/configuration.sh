@@ -212,8 +212,25 @@ validate_server_configuration() {
 ensure_default_nginx_configuration() {
 
     local default_config="${NGINX_CONF_DIR}/default.conf"
+    local had_https=false
 
     info "Preparing default NGINX configuration..."
+
+    ########################################
+    # Preserve existing HTTPS catch-all
+    ########################################
+
+    if [[ -f "$default_config" ]] && \
+       grep -q "listen 443 ssl default_server;" "$default_config"; then
+
+        had_https=true
+        info "Existing HTTPS catch-all detected."
+    fi
+
+
+    ########################################
+    # Create HTTP catch-all
+    ########################################
 
     cat > "$default_config" <<'EOF'
 server {
@@ -243,6 +260,20 @@ server {
     }
 }
 EOF
+
+
+    ########################################
+    # Restore HTTPS catch-all if necessary
+    ########################################
+
+    if [[ "$had_https" == true ]]; then
+
+        info "Restoring existing HTTPS catch-all..."
+
+        add_default_https_configuration
+
+    fi
+
 
     success "Default NGINX catch-all configuration created."
 }
@@ -315,4 +346,214 @@ EOF
 
     success \
         "Default HTTPS NGINX configuration added using certificate: $certificate_domain"
+}
+
+
+has_custom_domain_configuration() {
+
+    local domain
+
+    for domain in "${DOMAINS[@]}"; do
+
+        if [[ -n "${DOMAIN_CONFIGS[$domain]:-}" ]]; then
+            return 0
+        fi
+
+    done
+
+    return 1
+}
+
+
+collect_custom_nginx_mounts() {
+
+    local mounts_file="./config/nginx_mounts.conf"
+
+    local answer
+    local source
+    local destination
+    local mode
+    local mount
+
+    mkdir -p "./config"
+
+    ########################################
+    # Load existing mounts first
+    ########################################
+
+    CUSTOM_NGINX_MOUNTS=()
+
+    if [[ -f "$mounts_file" ]]; then
+
+        while IFS= read -r mount; do
+
+            [[ -z "$mount" ]] && continue
+            [[ "$mount" =~ ^[[:space:]]*# ]] && continue
+
+            CUSTOM_NGINX_MOUNTS+=("$mount")
+
+        done < "$mounts_file"
+
+        if [[ ${#CUSTOM_NGINX_MOUNTS[@]} -gt 0 ]]; then
+            info \
+                "Loaded ${#CUSTOM_NGINX_MOUNTS[@]} existing custom mount(s)."
+        fi
+
+    fi
+
+
+    ########################################
+    # Only ask for additional mounts when
+    # a new custom configuration is supplied
+    ########################################
+
+    if [[ -z "$SERVER_CONFIG" ]]; then
+        return 0
+    fi
+
+
+    echo
+
+    read -rp \
+        "Does the new custom NGINX configuration require additional Docker mounts? [y/N]: " \
+        answer
+
+    case "$answer" in
+        y|Y|yes|YES)
+            ;;
+
+        *)
+            info "No additional custom NGINX mounts requested."
+            return 0
+            ;;
+    esac
+
+
+    ########################################
+    # Collect additional mounts
+    ########################################
+
+    while true; do
+
+        echo
+
+        read -rp "Enter mount source path: " source
+
+        if [[ ! -e "$source" ]]; then
+            warning "Mount source does not exist: $source"
+            continue
+        fi
+
+        read -rp "Enter mount destination path: " destination
+
+        if [[ -z "$destination" ]]; then
+            warning "Mount destination cannot be empty."
+            continue
+        fi
+
+        read -rp "Enter mount mode [ro/rw] (default: ro): " mode
+
+        mode="${mode:-ro}"
+
+        if [[ "$mode" != "ro" && "$mode" != "rw" ]]; then
+            warning "Mount mode must be 'ro' or 'rw'."
+            continue
+        fi
+
+
+        ########################################
+        # Prevent duplicate mount definitions
+        ########################################
+
+        local new_mount="${source}|${destination}|${mode}"
+
+        if [[ " ${CUSTOM_NGINX_MOUNTS[*]} " == *" $new_mount "* ]]; then
+            warning "This mount already exists."
+            continue
+        fi
+
+
+        CUSTOM_NGINX_MOUNTS+=("$new_mount")
+
+        success \
+            "Custom mount added: $source -> $destination ($mode)"
+
+
+        read -rp \
+            "Add another custom mount? [y/N]: " \
+            answer
+
+        case "$answer" in
+            y|Y|yes|YES)
+                continue
+                ;;
+
+            *)
+                break
+                ;;
+        esac
+
+    done
+
+
+    ########################################
+    # Persist merged mount configuration
+    ########################################
+
+    write_custom_nginx_mounts
+}
+
+
+write_custom_nginx_mounts() {
+
+    local mounts_file="${NGINX_DIR}/nginx_mounts.conf"
+    local mount
+    local source
+    local destination
+    local mode
+
+    mkdir -p "./config"
+
+    cat > "$mounts_file" <<'EOF'
+# Custom Docker mounts required by NGINX configurations.
+#
+# Format:
+# SOURCE|DESTINATION|MODE
+EOF
+
+    for mount in "${CUSTOM_NGINX_MOUNTS[@]}"; do
+
+        IFS='|' read -r source destination mode <<< "$mount"
+
+        printf '%s|%s|%s\n' \
+            "$source" \
+            "$destination" \
+            "$mode" \
+            >> "$mounts_file"
+
+    done
+
+    success \
+        "Custom NGINX mount configuration updated: $mounts_file"
+}
+
+load_custom_nginx_mounts() {
+
+    local mounts_file="${NGINX_DIR}/nginx_mounts.conf"
+    local line
+
+    CUSTOM_NGINX_MOUNTS=()
+
+    if [[ ! -f "$mounts_file" ]]; then
+        return 0
+    fi
+
+    while IFS= read -r line; do
+
+        [[ -z "$line" ]] && continue
+        [[ "$line" =~ ^[[:space:]]*# ]] && continue
+
+        CUSTOM_NGINX_MOUNTS+=("$line")
+
+    done < "$mounts_file"
 }

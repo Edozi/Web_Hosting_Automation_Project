@@ -25,49 +25,153 @@ initialize_ssl_directories() {
 collect_ssl_settings() {
 
     local mode="${1:-install}"
-
-    SSL_ENABLED=false
-    SSL_EMAIL=""
+    local existing_email=""
+    local email_choice
 
 
     ########################################
-    # Existing installation
+    # SSL is always enabled
+    ########################################
+
+    SSL_ENABLED=true
+
+
+    ########################################
+    # Adding domains
     ########################################
 
     if [[ "$mode" == "add" ]]; then
 
-        ##--- Load existing SSL settings ---##
+        ########################################
+        # Load existing SSL email
+        ########################################
 
         if [[ -f ".env" ]]; then
 
-            SSL_ENABLED="$(grep '^SSL_ENABLED=' .env | cut -d '=' -f2-)"
-            SSL_EMAIL="$(grep '^SSL_EMAIL=' .env | cut -d '=' -f2-)"
+            existing_email="$(
+                grep '^SSL_EMAIL=' .env \
+                | cut -d '=' -f2-
+            )"
 
         fi
 
 
-        ##--- Validate existing SSL settings ---##
+        ########################################
+        # Existing email found
+        ########################################
 
-        if [[ "$SSL_ENABLED" == "true" ]]; then
+        if [[ -n "$existing_email" ]]; then
 
-            if [[ -z "$SSL_EMAIL" ]]; then
+            info "SSL/TLS is enabled."
+            info "Current Let's Encrypt email: ${existing_email}"
 
-                error_exit \
-                    "SSL is enabled but SSL email is not configured."
+            echo
 
-            fi
+            read -rp \
+                "Would you like to use this email for the new domain? [Y/n]: " \
+                email_choice
 
-            info "SSL/TLS is already enabled."
-            info "Using existing Let's Encrypt email: ${SSL_EMAIL}"
 
-            initialize_ssl_directories
+            case "$email_choice" in
 
-            return 0
+                n|N|no|NO)
+
+                    SSL_EMAIL=""
+
+                    while true; do
+
+                        read -rp \
+                            "Enter a new email address for Let's Encrypt: " \
+                            SSL_EMAIL
+
+                        if [[ -z "$SSL_EMAIL" ]]; then
+
+                            warning \
+                                "Email address cannot be empty."
+
+                            continue
+
+                        fi
+
+
+                        if [[ ! "$SSL_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+
+                            warning \
+                                "Please enter a valid email address."
+
+                            continue
+
+                        fi
+
+                        break
+
+                    done
+
+                    info \
+                        "Using new Let's Encrypt email: ${SSL_EMAIL}"
+
+                    ;;
+
+
+                *)
+
+                    SSL_EMAIL="$existing_email"
+
+                    info \
+                        "Using existing Let's Encrypt email: ${SSL_EMAIL}"
+
+                    ;;
+
+            esac
+
+
+        ########################################
+        # No existing email
+        ########################################
+
+        else
+
+            warning \
+                "No existing Let's Encrypt email was found."
+
+            SSL_EMAIL=""
+
+            while true; do
+
+                read -rp \
+                    "Enter email address for Let's Encrypt: " \
+                    SSL_EMAIL
+
+                if [[ -z "$SSL_EMAIL" ]]; then
+
+                    warning \
+                        "Email address cannot be empty."
+
+                    continue
+
+                fi
+
+
+                if [[ ! "$SSL_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+
+                    warning \
+                        "Please enter a valid email address."
+
+                    continue
+
+                fi
+
+                break
+
+            done
 
         fi
 
+        update_env_variable "SSL_ENABLED" "true"
+        update_env_variable "SSL_EMAIL" "$SSL_EMAIL"
 
-        info "SSL/TLS is currently disabled."
+
+        initialize_ssl_directories
 
         return 0
 
@@ -78,41 +182,7 @@ collect_ssl_settings() {
     # Initial installation
     ########################################
 
-    while true; do
-
-        read -rp \
-            "Enable SSL/TLS for the domains? (y/n): " \
-            ssl_choice
-
-        case "$ssl_choice" in
-
-            y|Y)
-
-                SSL_ENABLED=true
-
-                break
-                ;;
-
-            n|N)
-
-                SSL_ENABLED=false
-
-                return 0
-                ;;
-
-            *)
-
-                echo "[ERROR] Please enter 'y' or 'n'."
-                ;;
-
-        esac
-
-    done
-
-
-    ########################################
-    # Collect Let's Encrypt email
-    ########################################
+    info "SSL/TLS will be enabled for hosted domains."
 
     while true; do
 
@@ -123,7 +193,8 @@ collect_ssl_settings() {
 
         if [[ -z "$SSL_EMAIL" ]]; then
 
-            echo "[ERROR] Email address cannot be empty."
+            warning \
+                "Email address cannot be empty."
 
             continue
 
@@ -132,12 +203,12 @@ collect_ssl_settings() {
 
         if [[ ! "$SSL_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
 
-            echo "[ERROR] Please enter a valid email address."
+            warning \
+                "Please enter a valid email address."
 
             continue
 
         fi
-
 
         break
 

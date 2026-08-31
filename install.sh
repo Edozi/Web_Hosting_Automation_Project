@@ -35,12 +35,20 @@ install_workflow() {
     ########################################
 
     local existing_ssl=false
+    local existing_mounts=false
 
     if has_existing_ssl_configuration; then
         existing_ssl=true
         info "Existing SSL configuration detected."
     else
         info "No existing SSL configuration detected."
+    fi
+
+    if [[ -f "$NGINX_MOUNTS_CONF" ]]; then
+        existing_mounts=true
+        info "Existing custom NGINX mounts detected."
+    else
+        info "No existing custom NGINX mounts detected."
     fi
 
 
@@ -56,6 +64,32 @@ install_workflow() {
     else
 
         info "No new domains configured."
+
+    fi
+
+
+    ########################################
+    # Custom NGINX mount configuration
+    ########################################
+
+    if [[ -n "$SERVER_CONFIG" ]] || \
+       has_custom_domain_configuration; then
+
+        info "Custom NGINX configuration detected."
+
+        collect_custom_nginx_mounts
+
+        generate_custom_nginx_compose_mounts
+
+    elif [[ "$existing_mounts" == true ]]; then
+
+        info "Using existing custom NGINX mounts."
+        
+        # The existing nginx_mounts.conf remains unchanged.
+
+    else
+
+        info "No custom NGINX mounts required."
 
     fi
 
@@ -104,20 +138,28 @@ install_workflow() {
 
     check_docker
     wait_for_docker
+
+
+    ########################################
+    # Build Docker images
+    ########################################
+
     build_images
 
 
     ########################################
-    # Initial validation
+    # Initial NGINX validation
     ########################################
 
     if [[ "$existing_ssl" == true ]]; then
 
-        info "Existing HTTPS configuration detected."
-        add_default_https_configuration
+        info "Validating existing HTTPS configuration."
+
         validate_nginx_configuration true
 
     else
+
+        info "Validating HTTP configuration."
 
         validate_nginx_configuration false
 
@@ -129,20 +171,21 @@ install_workflow() {
     ########################################
 
     start_containers
+
     validate_nginx
 
 
     ########################################
-    # Configure new domains / SSL
+    # Configure SSL for new domains
     ########################################
 
     if [[ ${#DOMAINS[@]} -gt 0 ]]; then
 
         setup_ssl_for_domains
-
         setup_ssl_renewal_cron
 
         add_default_https_configuration
+
 
         ########################################
         # Final HTTPS validation
@@ -157,7 +200,7 @@ install_workflow() {
     elif [[ "$existing_ssl" == true ]]; then
 
         ########################################
-        # Existing HTTPS installation
+        # Restore existing HTTPS installation
         ########################################
 
         info "Restoring existing HTTPS configuration."
@@ -169,6 +212,10 @@ install_workflow() {
         validate_nginx
 
     else
+
+        ########################################
+        # HTTP-only installation
+        ########################################
 
         info "No domains or existing SSL configuration."
         info "Server started with HTTP configuration only."
@@ -205,21 +252,101 @@ main() {
             ;;
 
         add-domain)
+
+            ########################################
+            # Collect domains
+            ########################################
+
             collect_domains "add"
+
+
+            ########################################
+            # Server configuration
+            ########################################
+
             collect_server_configuration
+
+
+            ########################################
+            # Domain configuration
+            ########################################
+
             collect_domain_configurations
+
+
+            ########################################
+            # SSL configuration
+            ########################################
+
             collect_ssl_settings "add"
+
+
+            ########################################
+            # Prepare default NGINX configuration
+            ########################################
+
             ensure_default_nginx_configuration
+
+
+            ########################################
+            # Create domains
+            ########################################
+
             add_installation_domains
-            validate_nginx_configuration
+
+
+            ########################################
+            # Initial HTTP validation
+            ########################################
+
+            validate_nginx_configuration false
+
+
+            ########################################
+            # Apply HTTP configuration
+            ########################################
+
             reload_nginx
-            setup_ssl_for_domains
+
+
+            ########################################
+            # Configure SSL certificates
+            ########################################
+
+            setup_ssl_for_domains "add"
+
+            setup_ssl_renewal_cron
+
+
+            ########################################
+            # Configure default HTTPS server
+            ########################################
+
+            add_default_https_configuration
+
+
+            ########################################
+            # Final HTTPS validation
+            ########################################
+
+            validate_nginx_configuration true
+
+
+            ########################################
+            # Apply HTTPS configuration
+            ########################################
+
+            reload_nginx
+
+            validate_nginx
+
 
             success "Domain addition completed successfully."
+
             ;;
 
         remove-domain)
-            collect_domains "remove"
+            # collect_domains "remove"
             remove_domains
             ;;
 

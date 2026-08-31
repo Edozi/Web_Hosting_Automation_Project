@@ -308,6 +308,28 @@ validate_nginx_configuration() {
         -v "$certbot_webroot:/var/www/certbot:ro"
     )
 
+    ########################################
+    # Mount custom NGINX dependencies
+    ########################################
+
+    load_custom_nginx_mounts
+    validate_custom_nginx_mounts
+
+    local mount
+    local source
+    local destination
+    local mode
+
+    for mount in "${CUSTOM_NGINX_MOUNTS[@]}"; do
+
+        IFS='|' read -r source destination mode <<< "$mount"
+
+        docker_args+=(
+            -v "$source:$destination:$mode"
+        )
+
+    done
+
 
     ########################################
     # Mount existing SSL certificates
@@ -359,6 +381,38 @@ validate_nginx_configuration() {
     return 1
 }
 
+validate_custom_nginx_mounts() {
+
+    local mount
+    local source
+    local destination
+    local mode
+
+    load_custom_nginx_mounts
+
+    for mount in "${CUSTOM_NGINX_MOUNTS[@]}"; do
+
+        IFS='|' read -r source destination mode <<< "$mount"
+
+        if [[ -z "$source" || -z "$destination" ]]; then
+            error_exit \
+                "Invalid custom NGINX mount definition: $mount"
+        fi
+
+        if [[ ! -e "$source" ]]; then
+            error_exit \
+                "Custom NGINX mount source does not exist: $source"
+        fi
+
+        if [[ "$mode" != "ro" && "$mode" != "rw" ]]; then
+            error_exit \
+                "Invalid mount mode '$mode' for: $source"
+        fi
+
+    done
+}
+
+
 ## NGINX Reload ##
 reload_nginx() {
 
@@ -382,12 +436,36 @@ generate_env() {
     env_file="$ENV_FILE"
 
 cat > "$env_file" <<EOF
-PHP_VERSION=$PHP_VERSION
+PHP_VERSION=${PHP_VERSION}
+SSL_ENABLED=${SSL_ENABLED}
+SSL_EMAIL=${SSL_EMAIL}
 
 EOF
 
     success ".env file generated successfully."
 
+}
+
+update_env_variable() {
+
+    local key="$1"
+    local value="$2"
+
+    if [[ ! -f ".env" ]]; then
+        touch .env
+    fi
+
+    if grep -q "^${key}=" .env; then
+
+        sed -i \
+            "s|^${key}=.*|${key}=${value}|" \
+            .env
+
+    else
+
+        echo "${key}=${value}" >> .env
+
+    fi
 }
 
 ## Initialize audit log ##
